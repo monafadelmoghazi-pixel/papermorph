@@ -129,19 +129,77 @@ function nzHits(p, f, n, at, { seed = 7, colour = CREAM, r = 3.4 } = {}) {
   return g;
 }
 
-// one particle flying from the source to the screen (through a slit for sand), as a small bright point with a short
-// streak. Returns nothing: it is a pure function of the clock between t0 and t0 + dur
-function nzFly(p, t0, dur, yEnd, { via, colour = CREAM, r = 5, faceX = NZ.face[0] + 60, D } = {}) {
+// one particle flying from the source to the screen (through a slit for sand): a bright head with a glow and a tail of
+// fading copies behind it. A pure function of the clock between t0 and t0 + dur
+function nzFly(p, t0, dur, yEnd, { via, colour = CREAM, r = 5, faceX = NZ.face[0] + 60, D, tail = 5 } = {}) {
   const pts = via === undefined ? [[NZ.src[0] + 40, NZ.src[1]], [faceX, yEnd]] : [[NZ.src[0] + 40, NZ.src[1]], [NZ.barX, via], [faceX, yEnd]];
-  const e = mk('circle', { r, fill: colour, opacity: 0 }, p);
+  const halo = mk('circle', { r: r * 3.2, fill: colour, 'fill-opacity': 0 }, p);
+  const parts = Array.from({ length: tail + 1 }, (_, i) => mk('circle', { r: r * (1 - i * .13), fill: colour, 'fill-opacity': 0 }, p));
+  const setO = (e, o) => { const v = o.toFixed(2); if (e._v !== v) { e.setAttribute('fill-opacity', v); e._v = v; } };
   clockRun(t => {
-    const q = (t - t0) / dur;
-    if (q < 0 || q > 1) { if (e._v !== 0) { e.setAttribute('opacity', 0); e._v = 0; } return; }
-    const [x, y] = along(pts, q);
-    e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1));
-    if (e._v !== 1) { e.setAttribute('opacity', 1); e._v = 1; }
+    const q0 = (t - t0) / dur;
+    parts.forEach((e, i) => {
+      const q = q0 - i * .035;
+      if (q < 0 || q > 1) { setO(e, 0); return; }
+      const [x, y] = along(pts, q);
+      e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1));
+      setO(e, i ? .55 * (1 - i / (tail + 1)) : 1);
+      if (!i) { halo.setAttribute('cx', x.toFixed(1)); halo.setAttribute('cy', y.toFixed(1)); }
+    });
+    setO(halo, q0 >= 0 && q0 <= 1 ? .16 : 0);
   }, D ?? t0 + dur, { tail: true });
-  return e;
+  return parts[0];
+}
+
+/* ---------- the camera, the dust, the transitions ---------- */
+// A beat's picture: a new panel, a camera group inside it that dissolves in from the ground, and a slow camera move.
+// keys: [[t, cx, cy, z], ...]: the stage point shown at the centre and the zoom, eased (soft) from key to key; the last
+// key keeps creeping (1.5 % more zoom by the beat's end) so no picture ever stands dead. Without keys, a gentle drift
+// whose direction comes from the beat's length (deterministic, so seeking redraws the same frame).
+function nzShot(D, keys, { fade = .7, dust = true } = {}) {
+  const p = panel(0); nzDefs();
+  if (dust) nzDust(p, D, Math.round(D * 100));
+  const g = G(p, { x: 0, y: 0, s: 1, o: fade ? 0 : 1 });
+  if (fade) tw(g, { o: 1 }, 0, fade, lin);
+  if (!keys) {
+    const k = Math.round(D * 10) % 4, dx = [40, -40, 30, -30][k], dy = [-14, 12, 16, -12][k];
+    keys = [[0, 800 - dx, 450 - dy, 1.0], [D + .6, 800 + dx, 450 + dy, 1.05]];
+  }
+  const end = Math.max(D + .6, keys.at(-1)[0] + .01);
+  const all = [...keys, [end + 4, keys.at(-1)[1], keys.at(-1)[2], keys.at(-1)[3] * 1.015]];
+  const view = t => {
+    if (t <= all[0][0]) return all[0];
+    for (let i = 1; i < all.length; i++) if (t <= all[i][0]) {
+      const a = all[i - 1], b = all[i], q = soft((t - a[0]) / (b[0] - a[0]));
+      const z = Math.exp(Math.log(a[3]) + (Math.log(b[3]) - Math.log(a[3])) * q);
+      return [t, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, z];
+    }
+    return all.at(-1);
+  };
+  let shake = [];
+  clockRun(t => {
+    let [, cx, cy, z] = view(t);
+    shake.forEach(([t0, amp, dur]) => { const q = (t - t0) / dur; if (q > 0 && q < 1) { const a = amp * Math.sin(Math.PI * q); cx += a * Math.sin(t * 47); cy += a * Math.cos(t * 39); } });
+    put(g, { x: 800 - cx * z, y: 450 - cy * z, s: z });
+  }, D, { tail: true });
+  g.shake = (t0, amp = 6, dur = .6) => shake.push([t0, amp, dur]);
+  g.panel = p;
+  return g;
+}
+// chalk dust floating in the light: a few soft motes drifting up and sideways, in screen space over the picture
+function nzDust(p, D, seed = 1) {
+  const R = rng(seed + 17), g = G(p, { o: 0 }), motes = [];
+  for (let i = 0; i < 34; i++) {
+    const e = mk('circle', { r: (.8 + R() * 2.2).toFixed(1), fill: CREAM }, g);
+    motes.push({ e, x: R() * SW, y: R() * SH, v: 6 + R() * 14, a: 10 + R() * 30, f: .2 + R() * .5, ph: R() * 6.3, o: .08 + R() * .28 });
+    e.setAttribute('fill-opacity', motes.at(-1).o.toFixed(2));
+  }
+  clockRun(t => motes.forEach(m => {
+    const y = ((m.y - m.v * t) % SH + SH) % SH, x = m.x + m.a * Math.sin(m.f * t + m.ph);
+    m.e.setAttribute('cx', x.toFixed(1)); m.e.setAttribute('cy', y.toFixed(1));
+  }), D, { tail: true });
+  tw(g, { o: 1 }, 0, 1.2, lin);
+  return g;
 }
 
 /* ---------- people ---------- */

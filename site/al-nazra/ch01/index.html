@@ -12,12 +12,13 @@
 <script src="../lib/film.js"></script>
 <script src="../lib/nazra.js"></script>
 <script src="audio/ar/timings.js"></script>
+<script src="gaps.js"></script>
 <script>
 'use strict';
 // lead: false: every opening is timed by hand
 const CHAPTER = { number: 1, title: 'النظرة اللي بتغيّرك', minutes: 8, language: 'ar', lead: false };
 
-const OPEN_PRE = 5;      // the opening eye and title before the first line
+const OPEN_PRE = 7;      // the opening eye and title before the first line, music alone
 const SAND = '#d9c08a';  // grains of sand: warm, not the light's colour
 const TITLE = 'النظرة اللي بتغيّرك';
 const LAB_Y = 78;        // labels over the bench (the bench spans 110..640)
@@ -47,12 +48,13 @@ const head = (y, h, s = 1) => y - h * .88 * s;
 const BEATS = [
   // ---------- part 1: the experiment ----------
   ['slit', 'تجربة الشقّين', (m, D) => {
-    const p = panel(0); nzDefs();
-    // the opening: an eye opens, the title under it, both gone before the first word
-    const e = nzEye(p, 800, 330, 440, OPEN_PRE, { open: t => smooth01(span01(t, .5, 2.2)), look: t => .25 * Math.sin(t * .9) * span01(t, 2, 3) });
-    const glow = nzLight(p, 800, 330, 330, .4, { o: .8, dur: 2 });
-    const ti = key(p, TITLE, 800, 600, 1.8, { size: 92 });
-    [e, glow, ti].forEach(x => hide(x, OPEN_PRE - .9, .7));
+    const p = nzShot(D, [[0, 800, 380, 1.14], [OPEN_PRE, 800, 420, 1.0], [D, 800, 420, 1.03]], { fade: 1.6 });
+    // the opening: out of the dark a light rises, an eye opens in it, the title settles under it, all gone by the first word
+    const glow = nzLight(p, 800, 330, 360, .6, { o: .9, dur: 3 });
+    const e = nzEye(p, 800, 330, 440, OPEN_PRE, { open: t => smooth01(span01(t, 1.6, 3.6)), look: t => .22 * Math.sin((t - 3.4) * .8) * span01(t, 3.4, 4.6) });
+    const ti = key(p, TITLE, 800, 600, 3.6, { size: 92, from: 0 });
+    prog(q => ti.setAttribute('letter-spacing', `${(.6 * (1 - q)).toFixed(3)}em`), 3.6, 2.2, out);
+    [e, glow, ti].forEach(x => hide(x, OPEN_PRE - 1, .9));
     // the line: the quantum world, then the experiment's two names
     lbl(p, 'عالم الكوانتم', 800, 230, m('q'), { size: 46 });
     key(p, 'The Double Slit Experiment', 800, 380, m('ds'), { size: 78 });
@@ -60,7 +62,7 @@ const BEATS = [
   }, { pre: OPEN_PRE }],
 
   ['setup', 'المصدر والحاجز والشاشة', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, NZ.src[0] + 60, 380, 1.55], [m('src') + .4, NZ.src[0] + 90, 380, 1.5], [m('bar') + .2, 520, 390, 1.18], [m('scr') + .2, 800, 400, 1.0]], { fade: 1 });
     nzSource(p, m('src'));
     lbl(p, 'مصدر', NZ.src[0], 530, m('src') + .3);
     nzBarrier(p, m('bar'), 1);
@@ -72,7 +74,7 @@ const BEATS = [
   }],
 
   ['waves', 'موجات', (m, D) => {
-    const p = panel(0); bench(p);
+    const p = nzShot(D, [[0, 800, 400, 1.0], [m('add') - .3, 940, 390, 1.22], [D, 960, 390, 1.26]], { fade: .35 }); bench(p);
     nzWaves(p, D, { from: m('wave') - 1.5 });
     lbl(p, 'تقوّي', 900, LAB_Y + 560, m('add'), { fill: HOT, size: 44 });
     lbl(p, 'تلغي', 1080, LAB_Y + 560, m('cancel'), { size: 44 });
@@ -84,7 +86,7 @@ const BEATS = [
   }],
 
   ['pattern', 'نمط التداخل', (m, D) => {
-    const p = panel(0); const b = bench(p);
+    const p = nzShot(D, [[0, 960, 390, 1.18], [m('lines'), 1150, 385, 1.3], [m('pat') + .5, FACE_X - 40, 385, 1.55]], { fade: .35 }); const b = bench(p);
     nzWaves(p, D, { from: -30, amp: t => 1 - .55 * span01(t, m('lines'), m('lines') + 1.5) });
     // what you might expect: two patches of light, struck out
     const two = nzBands(p, twoBand, m('two'), { colour: SOFT, o: .55, dur: .6 });
@@ -94,7 +96,7 @@ const BEATS = [
   }],
 
   ['sand', 'حبيبات رمل', (m, D) => {
-    const p = panel(0); const b = bench(p);
+    const p = nzShot(D, [[0, 800, 400, 1.0], [D, 860, 400, 1.06]], { fade: .5 }); const b = bench(p);
     hide(b.lScr, .2, .4);
     swap(p, b.lSrc, 'حبيبات رمل', NZ.src[0], 530, m('sand'), { fill: SAND });
     // grains thrown one after another, each through one slit, landing straight behind it
@@ -109,7 +111,7 @@ const BEATS = [
   }],
 
   ['electrons', 'إلكترون واحد', (m, D) => {
-    const p = panel(0); const b = bench(p);
+    const p = nzShot(D, [[0, 800, 400, 1.0], [m('surp'), 760, 400, 1.08], [m('dot') - .2, FACE_X - 60, 385, 1.45]], { fade: .5 }); const b = bench(p);
     swap(p, b.lSrc, 'إلكترونات', NZ.src[0], 530, m('el'), { fill: WAVE });
     hide(b.lScr, .2, .4);
     // one electron at a time, each leaving one dot
@@ -121,7 +123,7 @@ const BEATS = [
   }],
 
   ['build', 'النقط بتكوّن نمط', (m, D) => {
-    const p = panel(0); const b = bench(p);
+    const p = nzShot(D, [[0, FACE_X - 60, 385, 1.45], [m('pat'), 900, 400, 1.0]], { fade: .3 }); const b = bench(p);
     hide(b.lScr, -1, .1); hide(b.lSrc, -1, .1);
     lbl(p, 'إلكترونات', NZ.src[0], 530, -1, { fill: WAVE });
     const lDot = lbl(p, 'نقطة منفردة', FACE_X, LAB_Y, -1, { fill: WAVE, size: 40 });
@@ -137,7 +139,7 @@ const BEATS = [
   }],
 
   ['detector', 'جهاز القياس', (m, D) => {
-    const p = panel(0); bench(p, false);
+    const p = nzShot(D, [[0, 800, 400, 1.0], [m('dev') - .2, 860, 360, 1.08], [m('gone'), 1060, 390, 1.2], [D, 1100, 390, 1.26]], { fade: .35 }); bench(p, false);
     lbl(p, 'إلكترونات', NZ.src[0], 530, -1, { fill: WAVE });
     const pat = nzHits(p, fringe, ALL_HITS, () => -1, { seed: 3, colour: WAVE, r: 3.2 });
     const bands = nzBands(p, fringe, -1, { o: .45 });
@@ -153,13 +155,14 @@ const BEATS = [
     qs.forEach(q => hide(q, m('dev'), .4));
     lbl(p, 'جهاز بيقيس', NZ.barX + 230, 278, m('dev') + .3, { size: 34 });
     // and the pattern is gone: two bands instead
+    p.shake(m('gone'), 7, .9);
     hide(pat, m('gone'), 1.2, lin); hide(bands, m('gone'), 1.2, lin);
     nzHits(p, twoBand, 260, i => m('gone') + .3 + 1.6 * i / 260, { seed: 9, colour: WAVE, r: 3.2 });
     const l2 = swap(p, lp, 'اختفى النمط', FACE_X, LAB_Y, m('gone') + .4, { size: 44 });
   }],
 
   ['measure', 'القياس مش النظر', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null, { fade: .8 });
     // right (read first): an eye that only looks, crossed out
     const e = nzEye(p, 1130, 300, 300, D, { open: t => smooth01(span01(t, m('eye'), m('eye') + .8)), warm: false, t0: m('eye') - .2 });
     lbl(p, 'نظرة بالعين', 1130, 470, m('eye') + .3);
@@ -178,7 +181,7 @@ const BEATS = [
   }],
 
   ['distinct', 'نفرّق بين حاجتين', (m, D) => {
-    const p = panel(0);
+    const p = nzShot(D, null);
     line(p, 'M800 140V600', .3, .8, 2, { stroke: COL.faint });
     // right: what physics does not say
     const a = key(p, 'الوعي بيغيّر الواقع', 1190, 330, m('mind'), { size: 62 });
@@ -188,11 +191,12 @@ const BEATS = [
     key(p, 'القياس والتفاعل', 410, 300, m('act'), { size: 62, fill: HOT });
     key(p, 'بيأثّر في النتيجة', 410, 390, m('act') + 1.8, { size: 52 });
     nzIcon(p, 'tick', 410, 490, 2, m('act') + 2.6, { stroke: HOT, w: 6 });
+    prog(() => {}, 0, D + 2.4);   // the end of the experiment: the music alone for a moment before the turn to us
   }],
 
   // ---------- part 2: being seen ----------
   ['us', 'شبهنا', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 450, 1.0], [D, 800, 480, 1.12]]);
     // the pattern, moved to the middle, turns into a person
     const g = G(p, { x: 800 - FACE_X });
     const bands = nzBands(g, fringe, .2, { dur: 1 });
@@ -203,7 +207,7 @@ const BEATS = [
   }],
 
   ['copies', 'احتمالات كتير', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 480, 1.12], [m('many') + .4, 800, 440, 1.0]], { fade: .4 });
     const cs = nzCopies(p, 800, 640, 380, 7, m('many'), { spread: 160 });
     const me = nzPerson(p, 800, 640, 380, -1);
     key(p, 'احتمالات كتير', 800, 150, m('many') + .3, { size: 70, fill: HOT });
@@ -213,7 +217,7 @@ const BEATS = [
   }],
 
   ['question', 'تحت الملاحظة', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 450, 1.0], [D, 800, 430, 1.08]]);
     const q = say(p, ['إيه اللي بيحصل لنا', 'لما بنحس إننا تحت الملاحظة؟'], 800, 290, m('q'), m('q') + 3.4, { size: 66, anchor: 'middle', lh: 1.45 });
     put(q, { x: 0, y: 0, o: 1 });
     tw(q, { y: -150, o: 0 }, m('alone') - .9, .8, io);
@@ -223,7 +227,7 @@ const BEATS = [
   }],
 
   ['alone', 'لوحدك', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 500, 1.16], [D, 800, 430, 1.0]], { fade: .4 });
     const lt = nzLight(p, 800, 470, 300, -1, { o: .9 });
     const me = nzPerson(p, 800, 640, 300, -1);
     // what you do when no one watches, one at a time around you
@@ -237,13 +241,13 @@ const BEATS = [
   }],
 
   ['watched', 'حد بيراقبك', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 430, 1.0], [m('watch') + .7, 800, 380, 1.12], [m('choose'), 800, 470, 1.18]], { fade: .4 });
     const lt = nzLight(p, 800, 470, 375, -1, { o: .9 });
     const me = nzPerson(p, 800, 640, 300, -1); put(me, { s: 1.06 });
     const ic = [['note', 520, 330, 1.6], ['spark', 620, 170, 1.5], ['bubble', 980, 170, 1.6], ['smile', 1080, 330, 1.6]]
       .map(([n, x, y, s]) => nzIcon(p, n, x, y, s, -1));
     // eyes open above: cold light, the warm one fades
-    [[560, 120], [1040, 120]].forEach(([x, y], i) => nzEye(p, x, y, 190, D, { warm: false, open: t => smooth01(span01(t, m('watch') + i * .2, m('watch') + .9 + i * .2)), look: t => .5 * Math.sin(t * .7 + i), t0: m('watch') - .2 }));
+    [[300, 150], [1300, 150]].forEach(([x, y], i) => nzEye(p, x, y, 190, D, { warm: false, open: t => smooth01(span01(t, m('watch') + i * .2, m('watch') + .9 + i * .2)), look: t => .5 * Math.sin(t * .7 + i), t0: m('watch') - .2 }));
     hide(lt, m('watch'), 1.4, lin);
     nzLight(p, 800, 300, 520, m('watch') + .2, { warm: false, o: 1 });
     // each thing goes back in
@@ -255,7 +259,7 @@ const BEATS = [
   }],
 
   ['mask', 'النسخة الأقل رفضًا', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     // right: the version that is like you, set aside
     const lt = nzLight(p, 1100, 470, 300, m('you') - .3, { o: .8 });
     const you = nzPerson(p, 1100, 640, 300, m('you') - .3);
@@ -270,7 +274,7 @@ const BEATS = [
   }],
 
   ['brown', 'Brené Brown', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     const name = key(p, 'Brené Brown', 800, 260, m('bb'), { size: 92 });
     const role = lbl(p, 'باحثة', 800, 320, m('bb') + .8, { size: 36 });
     const sh = key(p, 'الخزي', 1080, 470, m('shame'), { size: 74, fill: HOT });
@@ -287,7 +291,7 @@ const BEATS = [
   }],
 
   ['shame', 'الخزي', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 1000, 450, 1.0], [D, 1150, 470, 1.18]]);
     // a person bowed, a shadow over them
     nzLight(p, 1200, 360, 380, .2, { warm: false, o: .8 });
     const me = nzPerson(p, 1200, 640, 320, .3);
@@ -298,7 +302,7 @@ const BEATS = [
   }],
 
   ['differ', 'الندم والخزي', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     line(p, 'M800 160V600', .2, .6, 2, { stroke: COL.faint });
     // right: regret, about an act: the cross is on a thing done
     nzPerson(p, 1100, 600, 260, m('regret') - .2);
@@ -313,7 +317,7 @@ const BEATS = [
   }],
 
   ['paths', 'طريقين', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null, { fade: .4 });
     const g = G(p, {});
     line(g, 'M800 160V600', -1, .1, 2, { stroke: COL.faint });
     nzPerson(g, 1100, 600, 260, -1); nzPerson(g, 500, 600, 260, -1);
@@ -335,7 +339,7 @@ const BEATS = [
   }],
 
   ['worthy', 'مش كاملين', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 470, 1.15], [m('worth'), 800, 450, 1.0]]);
     key(p, 'يستحقوا الحب والانتماء', 800, 170, m('worth'), { size: 70 });
     nzLight(p, 800, 460, 260, m('worth') + .5, { o: .8 });
     nzPerson(p, 800, 600, 250, m('worth') + .4);
@@ -349,7 +353,7 @@ const BEATS = [
   }],
 
   ['courage', 'شجاعة', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 450, 1.04], [m('real'), 700, 470, 1.12], [D, 680, 470, 1.16]]);
     key(p, 'شجاعة', 800, 170, m('cour'), { size: 96, fill: HOT });
     // fear stays: a large shadow behind
     const fear = nzPerson(p, 900, 640, 420, m('nofear') - .3, { stroke: COL.faint, fill: 'none', w: 2 });
@@ -362,7 +366,7 @@ const BEATS = [
   }],
 
   ['vuln', 'Vulnerability', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     const row = [['heart', 1250, 'love', '«بحبك»'], ['seed', 950, 'proj', 'مشروع ممكن يفشل'], ['q', 650, 'know', 'مش عارف'], ['book', 350, 'story', 'حكايتك كاملة']];
     row.forEach(([ic, x, mark, txt]) => {
       nzIcon(p, ic, x, 300, 2, m(mark), { stroke: ic === 'heart' ? HOT : CREAM, w: 4 });
@@ -372,7 +376,7 @@ const BEATS = [
   }],
 
   ['exposed', 'مكشوف', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     // open arms: the person with arms drawn out from the shoulders
     const lt = nzLight(p, 800, 440, 320, m('open') - .3, { o: .9 });
     const me = nzPerson(p, 800, 640, 300, .2);
@@ -384,11 +388,12 @@ const BEATS = [
     hide(arms, m('run') - .2, .4); hide(lt, m('run'), .8);
     tw(me, { x: 420, o: .6 }, m('run'), 1.6, io);
     line(p, 'M780 520H600M628 500L600 520L628 540', m('run') + .5, .6, 3, { stroke: SOFT });
+    prog(() => {}, 0, D + 2);   // the end of the part about being seen: a breath before the two gazes
   }],
 
   // ---------- part 3: two ways of looking ----------
   ['numb', 'نخدّر المشاعر', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 1050, 420, 1.15], [m('sad') - .6, 800, 420, 1.15], [m('door') - .6, 560, 420, 1.15], [m('life') + 1.2, 800, 430, 1.0]]);
     key(p, 'مش بنقدر نخدّر بشكل انتقائي', 800, 130, m('numb'), { size: 50 });
     // three pairs of bars: lower the painful one and its partner sinks too
     const BASE = 560, H = 290;
@@ -412,7 +417,7 @@ const BEATS = [
   }],
 
   ['gaze1', 'نظرة بتفتّش', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 450, 1.0], [m('shrink') + .2, 800, 500, 1.05], [m('shrink') + 1.6, 800, 540, 1.35]]);
     lbl(p, 'مش كل نظرة زي التانية', 800, 120, m('every'), { size: 44 });
     // a searching eye: cold, scanning back and forth
     nzEye(p, 1220, 260, 260, D, { warm: false, open: t => smooth01(span01(t, m('search') - .4, m('search') + .5)), look: t => -.6 + .5 * Math.sin((t - m('search')) * 2.2), t0: m('search') - .5 });
@@ -427,7 +432,7 @@ const BEATS = [
   }],
 
   ['gaze2', 'نظرة بتشوفك', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 520, 1.3], [m('whole') + .4, 800, 450, 1.0]]);
     // a warm eye; the person whole again, held in its light
     nzEye(p, 380, 260, 260, D, { open: t => smooth01(span01(t, .2, 1.1)), look: t => .6, t0: 0 });
     nzLight(p, 800, 440, 380, m('whole') - .2, { o: 1, dur: 1.8 });
@@ -436,7 +441,7 @@ const BEATS = [
   }],
 
   ['two', 'مقبول أو حقيقي', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     const g = G(p, {});
     line(g, 'M800 160V600', .1, .6, 2, { stroke: COL.faint });
     // right: under the first gaze, acceptable: the mask
@@ -454,7 +459,7 @@ const BEATS = [
   }],
 
   ['mirror', 'ببص لنفسي إزاي', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     const g = G(p, {});
     // a person facing a mirror, their reflection faint in it
     const fr = mk('ellipse', { cx: 1040, cy: 420, rx: 150, ry: 220, fill: '#0a1322', stroke: CREAM, 'stroke-width': 4 }, g);
@@ -471,7 +476,7 @@ const BEATS = [
   }],
 
   ['safe', 'مش مضطر يمثّل', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     // you (right) and another (left), facing; your light reaches them
     nzLight(p, 760, 440, 520, .2, { o: .7, dur: 1.5 });
     nzPerson(p, 1100, 640, 300, .2);
@@ -483,7 +488,7 @@ const BEATS = [
   }],
 
   ['become', 'تكون أنت الشخص ده', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 1000, 450, 1.1], [m('be'), 620, 450, 1.1], [D, 800, 450, 1.0]]);
     // someone gives you safety: light around you (right)
     const l1 = nzLight(p, 1080, 440, 300, m('find') - .4, { o: .9 });
     nzPerson(p, 1080, 640, 300, .2);
@@ -496,37 +501,64 @@ const BEATS = [
   }],
 
   ['contrast', 'فرق كبير', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, null);
     const a = key(p, 'تدوّر على شخص ما يحكمش عليك', 800, 300, m('seek'), { size: 56, fill: SOFT });
     tw(a, { o: .45 }, m('be') - .3, .6);
     key(p, 'تكون أنت الشخص ده', 800, 470, m('be'), { size: 84, fill: HOT });
   }],
 
   ['end', 'مكانهم في قلوبنا', (m, D) => {
-    const p = panel(0); nzDefs();
+    const p = nzShot(D, [[0, 800, 520, 1.12], [m('us') + .5, 800, 450, 1.0], [m('maybe') - .6, 800, 430, 1.04]]);
     // people side by side, at first apart, each alone
     const xs = [260, 440, 620, 800, 980, 1160, 1340];
-    const ppl = xs.map((x, i) => nzPerson(p, x, 640, 220 + (i % 3) * 18, m('judge') - .6 + i * .12, { w: 2.6 }));
+    xs.forEach((x, i) => nzPerson(p, x, 640, 220 + (i % 3) * 18, m('judge') - .6 + i * .12, { w: 2.6 }));
     // then each one held in warm light, one after another
     xs.forEach((x, i) => nzLight(p, x, 480, 170, m('us') + .5 + i * .45, { o: .85, dur: 1.4 }));
     // free to be who they are: the masks some wore fall
     [1, 4].forEach(i => { const mk_ = nzMask(p, xs[i], head(640, 220 + (i % 3) * 18), .8, m('judge')); tw(mk_, { y: 720, o: 0, r: 25 }, m('real') - .2, 1.2, io); });
     // their place in our hearts: one heart over them all
     nzIcon(p, 'heart', 800, 220, 2.2, m('place'), { stroke: HOT, w: 4 });
-    // the eye of the opening returns, warm, and the title with it
-    const g = G(p, { o: 0 });
-    tw(g, { o: 1 }, m('maybe') - .6, 1.4, lin);
-    mk('rect', { x: 0, y: 0, width: SW, height: SH, fill: BOARD, 'fill-opacity': .86 }, g);
-    nzEye(g, 800, 330, 440, D + 6, { open: t => smooth01(span01(t, m('maybe') - .2, m('maybe') + 1.6)) });
-    nzLight(g, 800, 330, 330, m('maybe'), { o: .8, dur: 2 });
-    key(g, TITLE, 800, 600, m('maybe') + 2.4, { size: 92 });
-    prog(() => {}, 0, D + 5);   // hold the title five seconds after the last word
+    // the end card, in screen space over everything: the eye of the opening returns, warm, then the title, the author
+    // and, small at the foot, the music's credit
+    const c = G(p.panel, { o: 0 });
+    tw(c, { o: 1 }, m('maybe') - .6, 1.6, lin);
+    mk('rect', { x: 0, y: 0, width: SW, height: SH, fill: BOARD, 'fill-opacity': .9 }, c);
+    nzDust(c, D + 12, 99);
+    nzLight(c, 800, 290, 330, m('maybe'), { o: .8, dur: 2.4 });
+    nzEye(c, 800, 290, 400, D + 12, { open: t => smooth01(span01(t, m('maybe') - .2, m('maybe') + 1.8)) });
+    const T0 = D + .4;   // after «يمكن… يمكن»
+    const ti = key(c, TITLE, 800, 560, T0, { size: 88, from: 0 });
+    prog(q => ti.setAttribute('letter-spacing', `${(.4 * (1 - q)).toFixed(3)}em`), T0, 2, out);
+    const by = T(c, 'WRITTEN & NARRATED BY', { x: 800, y: 640, size: 22, fill: SOFT, font: SER, anchor: 'middle', o: 0 });
+    by.setAttribute('letter-spacing', '.32em'); show(by, T0 + 1.6, 1);
+    key(c, 'Mohamed Elmoghazi', 800, 702, T0 + 2.1, { size: 52 });
+    const cr = T(c, 'Music: “The Long Dark”, “Shadows And Dust” and “Within Our Nature” by Scott Buckley · www.scottbuckley.com.au · CC BY 4.0',
+      { x: 800, y: 860, size: 19, fill: SOFT, font: SER, anchor: 'middle', o: 0 });
+    tw(cr, { o: .8 }, T0 + 3, 1.2, lin);
+    // and to black, slowly, as the last note rings
+    const fin = mk('rect', { x: 0, y: 0, width: SW, height: SH, fill: '#000' }, p.panel); put(fin, { o: 0 });
+    tw(fin, { o: 1 }, T0 + 9.5, 2.2, lin);
+    prog(() => {}, 0, T0 + 12);
   }],
 ].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
 
 /* ---------- music ----------
    One music(file, [beat ids], gain, fade) per part; window.MUSIC_UP_IN_PRE lifts it in the opening. */
 window.MUSIC_UP_IN_PRE = ['slit'];
+// under the voice 13 dB below the track, in a pause 6 dB below it: a breath, never a jump. A pause lifts it only when
+// it lasts 0.7 s or more (gaps.js, measured from each clip), from 0.1 s into it until 0.45 s before the next word, so
+// the music is already settling when the voice comes back (the engine moves between the two levels in about 1 s).
+// After a beat's last word (its hold, the turns' two seconds, the end card) it rises too.
+window.MUSIC_LEVELS = { under: -13, open: -6 };
+window.MUSIC_UP = {};
+for (const b of BEATS) {
+  const pre = b.pre || 0, dur = (TIMINGS[b.id] || {}).dur || 0, gaps = (window.GAPS || {})[b.id] || [];
+  window.MUSIC_UP[b.id] = t => {
+    const c = t - pre;
+    if (c > dur + .1) return true;
+    return gaps.some(([a, z]) => z - a >= .7 && c > a + .1 && c < z - .45);
+  };
+}
 // Scott Buckley (CC BY 4.0): The Long Dark under the experiment, Shadows And Dust under being seen,
 // Within Our Nature under the two ways of looking, its last note on the title
 const ids = (a, b) => BEATS.slice(BEATS.findIndex(x => x.id === a), BEATS.findIndex(x => x.id === b) + 1).map(x => x.id);
