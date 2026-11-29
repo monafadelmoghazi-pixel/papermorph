@@ -11,545 +11,541 @@
 <script src="../lib/engine.js"></script>
 <script src="../lib/film.js"></script>
 <script src="../lib/nazra.js"></script>
+<script src="../lib/ted.js"></script>
 <script src="audio/ar/timings.js"></script>
 <script src="gaps.js"></script>
 <script>
 'use strict';
-// lead: false: every opening is timed by hand
-const CHAPTER = { number: 1, title: 'النظرة اللي بتغيّرك', minutes: 8, language: 'ar', lead: false };
+// v2: a TED-Ed-like look (lib/ted.js). lead: false: every opening is timed by hand
+const CHAPTER = { number: 1, title: 'النظرة اللي بتغيّرك', minutes: 9, language: 'ar', lead: false };
 
 const OPEN_PRE = 7;      // the opening eye and title before the first line, music alone
-const SAND = '#d9c08a';  // grains of sand: warm, not the light's colour
 const TITLE = 'النظرة اللي بتغيّرك';
 const LAB_Y = 78;        // labels over the bench (the bench spans 110..640)
+const FACE_X = (NZ.face[0] + NZ.face[1]) / 2;
+const WAVE2 = '#b9a7ff';   // the waves on the dark ground
+const ELEC = '#a99cff';    // electrons
+const FIRST_HITS = 12, ALL_HITS = 620;
+const OUT = D => D + .15;  // every outro starts just after the beat's last word
 
-// the bench as it stands at the end of 'setup': carried into every physics beat with t0 < 0, so no cut blinks
-function bench(p, labels = true) {
-  nzDefs();
-  const b = nzBench(p, -1);
+// the bench with its labels, already standing (t0 < 0), coloured for the ground
+function bench(g, theme, labels = true) {
+  const b = tdBench(g, theme, -1);
   if (labels) {
-    b.lSrc = lbl(p, 'مصدر', NZ.src[0], 530, -1);
-    b.lBar = lbl(p, 'حاجز', NZ.barX, LAB_Y, -1);
-    b.lScr = lbl(p, 'شاشة', (NZ.face[0] + NZ.face[1]) / 2, LAB_Y, -1);
+    b.lSrc = tsoft(g, 'مصدر', NZ.src[0], 530, -1, theme);
+    b.lBar = tsoft(g, 'حاجز', NZ.barX, LAB_Y, -1, theme);
+    b.lScr = tsoft(g, 'شاشة', FACE_X, LAB_Y, -1, theme);
   }
   return b;
 }
-// a label that replaces another in place
-const swap = (p, old, str, x, y, t0, o = {}) => { hide(old, t0, .4); return lbl(p, str, x, y, t0 + .25, o); };
-const FACE_X = (NZ.face[0] + NZ.face[1]) / 2;
-
-// the electrons' hits that build the pattern: the same seed in 'electrons', 'build' and 'detector'
-const FIRST_HITS = 12, ALL_HITS = 620;
-// a person's head centre, for a mask (feet at y, h tall, scale s about the feet)
-const head = (y, h, s = 1) => y - h * .88 * s;
+const swap = (g, old, str, x, y, t0, theme, o = {}) => { hide(old, t0, .4); return tsoft(g, str, x, y, t0 + .25, theme, o); };
+// a mask on a person's head
+const maskOn = (g, person, t0, s = 1) => { const [x, y] = tdHead(person); return nzMask(g, x, y, s * person._h / 330, t0); };
+// one figure turning into another in place (a change of pose)
+const repose = (a, b, t0, dur = .5) => { hide(a, t0, dur, lin); show(b, t0, dur, lin); };
+// a flat box (a wall, a cell): front, side and top faces
+function box(g, x, y, w, h, t0, { fill = TD.mauve, side = '#6f5568', depth = 26, o = 1 } = {}) {
+  const e = G(g, { o: 0 });
+  mk('rect', { x, y, width: w, height: h, fill }, e);
+  path(e, `M${x + w} ${y}l${depth} ${-depth * .6}v${h}l${-depth} ${depth * .6}Z`, { fill: side });
+  path(e, `M${x} ${y}l${depth} ${-depth * .6}h${w}l${-depth} ${depth * .6}Z`, { fill: '#a88aa0' });
+  tw(e, { o }, t0, .5);
+  return e;
+}
 
 /* ---------- beats ----------
    [id, title, run, extra]: id names audio/ar/<id>.mp3 and its TIMINGS entry; m('mark') is the time a word is heard. */
 const BEATS = [
   // ---------- part 1: the experiment ----------
   ['slit', 'تجربة الشقّين', (m, D) => {
-    const p = nzShot(D, [[0, 800, 380, 1.14], [OPEN_PRE, 800, 420, 1.0], [D, 800, 420, 1.03]], { fade: 1.6 });
-    // the opening: out of the dark a light rises, an eye opens in it, the title settles under it, all gone by the first word
-    const glow = nzLight(p, 800, 330, 360, .6, { o: .9, dur: 3 });
-    const e = nzEye(p, 800, 330, 440, OPEN_PRE, { open: t => smooth01(span01(t, 1.6, 3.6)), look: t => .22 * Math.sin((t - 3.4) * .8) * span01(t, 3.4, 4.6) });
-    const ti = key(p, TITLE, 800, 600, 3.6, { size: 92, from: 0 });
-    prog(q => ti.setAttribute('letter-spacing', `${(.6 * (1 - q)).toFixed(3)}em`), 3.6, 2.2, out);
-    [e, glow, ti].forEach(x => hide(x, OPEN_PRE - 1, .9));
-    // the line: the quantum world, then the experiment's two names
-    lbl(p, 'عالم الكوانتم', 800, 230, m('q'), { size: 46 });
-    key(p, 'The Double Slit Experiment', 800, 380, m('ds'), { size: 78 });
-    key(p, 'تجربة الشقّين', 800, 520, m('ar'), { size: 92, fill: HOT });
+    const g = tdShot(D, 'light', [[0, 800, 430, 1.1], [OPEN_PRE, 800, 450, 1.0], [D, 800, 450, 1.03]], { fade: 1.4 });
+    // the opening: a small flat eye opens on the paper, the title settles under it
+    const e = tdEye(g, 800, 320, 300, OPEN_PRE, { open: t => smooth01(span01(t, 1.4, 3.2)), look: t => .25 * Math.sin((t - 3.2) * .8) * span01(t, 3.2, 4.4), t0: .8 });
+    const glow = tdGlow(g, 800, 320, 260, 1.2, 'warm', { o: .8, dur: 2 });
+    const ti = key(g, TITLE, 800, 560, 3.4, { size: 84, from: 0 });
+    prog(q => ti.setAttribute('letter-spacing', `${(.5 * (1 - q)).toFixed(3)}em`), 3.4, 2.2, out);
+    const rule = line(g, 'M690 600H910', 4.2, 1, 2, { stroke: TD.coral });
+    [e, glow, ti, rule].forEach(x => hide(x, OPEN_PRE - 1, .8));
+    const lamp = G(g, { x: 800 - NZ.src[0], y: 330 - NZ.src[1] }); tdBench(lamp, 'light', OPEN_PRE + .2, { barrier: false, screen: false });
+    tw(lamp, { y: 330 - NZ.src[1] - 40, o: 0 }, m('q') - .4, .7, io);
+    tsoft(g, 'عالم الكوانتم', 800, 250, m('q'), 'light', { size: 44 });
+    key(g, 'The Double Slit Experiment', 800, 380, m('ds'), { size: 72, fill: TD.plum });
+    key(g, 'تجربة الشقّين', 800, 500, m('ar'), { size: 88, fill: TD.coral });
+    tdOut(g, OUT(D), 'dark', 'sweep', { from: 'right' });
   }, { pre: OPEN_PRE }],
 
   ['setup', 'المصدر والحاجز والشاشة', (m, D) => {
-    const p = nzShot(D, [[0, NZ.src[0] + 60, 380, 1.55], [m('src') + .4, NZ.src[0] + 90, 380, 1.5], [m('bar') + .2, 520, 390, 1.18], [m('scr') + .2, 800, 400, 1.0]], { fade: 1 });
-    nzSource(p, m('src'));
-    lbl(p, 'مصدر', NZ.src[0], 530, m('src') + .3);
-    nzBarrier(p, m('bar'), 1);
-    lbl(p, 'حاجز', NZ.barX, LAB_Y, m('bar') + .3);
-    // the two slits pointed at as "two narrow openings" are said
-    NZ.slits.forEach((y, i) => { const c = dotAt(p, NZ.barX, y, 18, { fill: 'none', stroke: HOT, 'stroke-width': 3 }, { o: 0 }); show(c, m('bar') + 1.2 + i * .25, .3); pulse(c, m('bar') + 1.3 + i * .25); hide(c, m('scr'), .5); });
-    nzScreen(p, m('scr'));
-    lbl(p, 'شاشة', FACE_X, LAB_Y, m('scr') + .3);
+    const g = tdShot(D, 'dark', [[0, NZ.src[0] + 60, 380, 1.55], [m('src') + .4, NZ.src[0] + 90, 380, 1.5], [m('bar') + .2, 520, 390, 1.18], [m('scr') + .2, 800, 400, 1.0], [D + 1, 800, 400, 1.0]]);
+    tdBench(g, 'dark', m('src'), { barrier: false, screen: false });
+    tsoft(g, 'مصدر', NZ.src[0], 530, m('src') + .3, 'dark');
+    tdBench(g, 'dark', m('bar'), { lamp: false, screen: false });
+    tsoft(g, 'حاجز', NZ.barX, LAB_Y, m('bar') + .3, 'dark');
+    NZ.slits.forEach((y, i) => { const c = dotAt(g, NZ.barX, y, 20, { fill: 'none', stroke: TD.coral, 'stroke-width': 3 }, { o: 0 }); show(c, m('bar') + 1.1 + i * .25, .3); pulse(c, m('bar') + 1.2 + i * .25); hide(c, m('scr'), .5); });
+    tdBench(g, 'dark', m('scr'), { lamp: false, barrier: false });
+    tsoft(g, 'شاشة', FACE_X, LAB_Y, m('scr') + .3, 'dark');
   }],
 
   ['waves', 'موجات', (m, D) => {
-    const p = nzShot(D, [[0, 800, 400, 1.0], [m('add') - .3, 940, 390, 1.22], [D, 960, 390, 1.26]], { fade: .35 }); bench(p);
-    nzWaves(p, D, { from: m('wave') - 1.5 });
-    lbl(p, 'تقوّي', 900, LAB_Y + 560, m('add'), { fill: HOT, size: 44 });
-    lbl(p, 'تلغي', 1080, LAB_Y + 560, m('cancel'), { size: 44 });
-    // where crests meet: a bright spot on the centre line; where a crest meets a trough: a dark gap
-    const hot = dotAt(p, 980, NZ.yc, 16, { fill: HOT }, { s: 0, o: 0 });
-    pop(hot, m('add') + .1); pulse(hot, m('add') + .7);
-    const cold = dotAt(p, 980, NZ.yc - 72, 16, { fill: 'none', stroke: SOFT, 'stroke-width': 3, 'stroke-dasharray': '4 5' }, { s: 0, o: 0 });
-    pop(cold, m('cancel') + .1);
+    const g = tdShot(D, 'dark', [[0, 800, 400, 1.0], [m('add') - .3, 940, 390, 1.22], [D + 1, 960, 390, 1.26]]);
+    bench(g, 'dark');
+    nzWaves(g, D + 1, { from: m('wave') - 1.5, colour: WAVE2 });
+    tsoft(g, 'تقوّي', 900, 640, m('add'), 'dark', { fill: TD.gold, size: 44 });
+    tsoft(g, 'تلغي', 1080, 640, m('cancel'), 'dark', { size: 44 });
+    const hot = dotAt(g, 980, NZ.yc, 16, { fill: TD.gold }, { s: 0, o: 0 }); pop(hot, m('add') + .1); pulse(hot, m('add') + .7);
+    const cold = dotAt(g, 980, NZ.yc - 72, 16, { fill: 'none', stroke: SOFT_ON.dark, 'stroke-width': 3, 'stroke-dasharray': '4 5' }, { s: 0, o: 0 }); pop(cold, m('cancel') + .1);
   }],
 
   ['pattern', 'نمط التداخل', (m, D) => {
-    const p = nzShot(D, [[0, 960, 390, 1.18], [m('lines'), 1150, 385, 1.3], [m('pat') + .5, FACE_X - 40, 385, 1.55]], { fade: .35 }); const b = bench(p);
-    nzWaves(p, D, { from: -30, amp: t => 1 - .55 * span01(t, m('lines'), m('lines') + 1.5) });
-    // what you might expect: two patches of light, struck out
-    const two = nzBands(p, twoBand, m('two'), { colour: SOFT, o: .55, dur: .6 });
-    hide(two, m('lines') - .3, .5);
-    nzBands(p, fringe, m('lines'), { dur: 1.6 });
-    swap(p, b.lScr, 'نمط التداخل', FACE_X, LAB_Y, m('pat'), { fill: HOT, size: 44 });
+    const g = tdShot(D, 'dark', [[0, 960, 390, 1.26], [m('lines'), 1150, 385, 1.3], [m('pat') + .5, FACE_X - 40, 385, 1.55]]);
+    const b = bench(g, 'dark');
+    nzWaves(g, D + 1, { from: -30, colour: WAVE2, amp: t => 1 - .6 * span01(t, m('lines'), m('lines') + 1.5) });
+    const two = nzBands(g, twoBand, m('two'), { colour: SOFT_ON.dark, o: .5, dur: .6 }); hide(two, m('lines') - .3, .5);
+    nzBands(g, fringe, m('lines'), { dur: 1.6, colour: TD.coral });
+    nzBands(g, y => fringe(y) ** 3, m('lines') + .6, { dur: 1.6, colour: TD.gold, o: .8 });   // the brightest bands burn gold
+    swap(g, b.lScr, 'نمط التداخل', FACE_X, LAB_Y, m('pat'), 'dark', { fill: TD.coral, size: 44 });
+    tdOut(g, OUT(D), 'light', 'iris', { x: 800, y: 450 });
   }],
 
   ['sand', 'حبيبات رمل', (m, D) => {
-    const p = nzShot(D, [[0, 800, 400, 1.0], [D, 860, 400, 1.06]], { fade: .5 }); const b = bench(p);
+    const g = tdShot(D, 'light', [[0, 800, 400, 1.0], [D + 1, 860, 400, 1.06]]);
+    const b = bench(g, 'light');
     hide(b.lScr, .2, .4);
-    swap(p, b.lSrc, 'حبيبات رمل', NZ.src[0], 530, m('sand'), { fill: SAND });
-    // grains thrown one after another, each through one slit, landing straight behind it
+    swap(g, b.lSrc, 'حبيبات رمل', NZ.src[0], 530, m('sand'), 'light', { fill: TD.sand });
     const R = rng(11), n = 26, t0 = m('sand') + .4, step = (D - t0 - 1) / n;
     for (let k = 0; k < n; k++) {
       const s = k % 2, y = NZ.bands[s] + (R() - .5) * 60;
-      nzFly(p, t0 + k * step, .75, y, { via: NZ.slits[s] + (R() - .5) * 10, colour: SAND, r: 4.5, faceX: NZ.face[0] + 20 + R() * 140, D });
+      nzFly(g, t0 + k * step, .75, y, { via: NZ.slits[s] + (R() - .5) * 10, colour: TD.sand, r: 5, faceX: NZ.face[0] + 20 + R() * 140, D, tail: 3 });
     }
-    nzHits(p, twoBand, 170, i => t0 + .75 + (D - t0 - 1.2) * i / 170, { seed: 5, colour: SAND });
-    lbl(p, 'فتحة واحدة', NZ.barX + 150, 560, m('one'), { fill: SAND, size: 38 });
-    lbl(p, 'مجموعتين', FACE_X, LAB_Y, m('heaps'), { fill: SAND, size: 44 });
+    nzHits(g, twoBand, 170, i => t0 + .75 + (D - t0 - 1.2) * i / 170, { seed: 5, colour: '#a87d52', r: 3.6 });
+    tsoft(g, 'فتحة واحدة', NZ.barX + 150, 560, m('one'), 'light', { fill: TD.sand, size: 38 });
+    tsoft(g, 'مجموعتين', FACE_X, LAB_Y, m('heaps'), 'light', { fill: TD.plum, size: 44 });
+    tdOut(g, OUT(D), 'dark', 'sweep', { from: 'left' });
   }],
 
   ['electrons', 'إلكترون واحد', (m, D) => {
-    const p = nzShot(D, [[0, 800, 400, 1.0], [m('surp'), 760, 400, 1.08], [m('dot') - .2, FACE_X - 60, 385, 1.45]], { fade: .5 }); const b = bench(p);
-    swap(p, b.lSrc, 'إلكترونات', NZ.src[0], 530, m('el'), { fill: WAVE });
+    const g = tdShot(D, 'dark', [[0, 800, 400, 1.0], [m('surp'), 760, 400, 1.08], [m('dot') - .2, FACE_X - 60, 385, 1.45], [D + 1, FACE_X - 60, 385, 1.45]]);
+    const b = bench(g, 'dark');
+    swap(g, b.lSrc, 'إلكترونات', NZ.src[0], 530, m('el'), 'dark', { fill: ELEC });
     hide(b.lScr, .2, .4);
-    // one electron at a time, each leaving one dot
     const t0 = m('el') + .5, gap = (D - t0 - 1.2) / FIRST_HITS, FLY = .8;
-    const hits = nzHits(p, fringe, FIRST_HITS, i => t0 + i * gap + FLY, { seed: 3, colour: WAVE, r: 4 });
-    hits._hits.forEach(([x, y], i) => nzFly(p, t0 + i * gap, FLY, y, { via: NZ.slits[i % 2], colour: WAVE, faceX: x, D }));
-    key(p, '!', 470, 300, m('surp'), { size: 120, fill: HOT });
-    lbl(p, 'نقطة منفردة', FACE_X, LAB_Y, m('dot'), { fill: WAVE, size: 40 });
+    const hits = nzHits(g, fringe, FIRST_HITS, i => t0 + i * gap + FLY, { seed: 3, colour: ELEC, r: 4.2 });
+    hits._hits.forEach(([x, y], i) => nzFly(g, t0 + i * gap, FLY, y, { via: NZ.slits[i % 2], colour: ELEC, faceX: x, D }));
+    key(g, '!', 470, 300, m('surp'), { size: 120, fill: TD.coral });
+    tsoft(g, 'نقطة منفردة', FACE_X, LAB_Y, m('dot'), 'dark', { fill: ELEC, size: 40 });
   }],
 
   ['build', 'النقط بتكوّن نمط', (m, D) => {
-    const p = nzShot(D, [[0, FACE_X - 60, 385, 1.45], [m('pat'), 900, 400, 1.0]], { fade: .3 }); const b = bench(p);
+    const g = tdShot(D, 'dark', [[0, FACE_X - 60, 385, 1.45], [m('pat'), 900, 400, 1.0], [D + 1, 900, 400, 1.0]]);
+    const b = bench(g, 'dark');
     hide(b.lScr, -1, .1); hide(b.lSrc, -1, .1);
-    lbl(p, 'إلكترونات', NZ.src[0], 530, -1, { fill: WAVE });
-    const lDot = lbl(p, 'نقطة منفردة', FACE_X, LAB_Y, -1, { fill: WAVE, size: 40 });
-    // the same first hits, then hundreds more, faster and faster, until the bands show
+    tsoft(g, 'إلكترونات', NZ.src[0], 530, -1, 'dark', { fill: ELEC });
+    const lDot = tsoft(g, 'نقطة منفردة', FACE_X, LAB_Y, -1, 'dark', { fill: ELEC, size: 40 });
     const a = m('time'), z = m('pat') + .3;
-    nzHits(p, fringe, ALL_HITS, i => i < FIRST_HITS ? -1 : a + (z - a) * ((i - FIRST_HITS) / (ALL_HITS - FIRST_HITS)) ** .55, { seed: 3, colour: WAVE, r: 3.2 });
-    const bands = nzBands(p, fringe, m('pat'), { o: .45, dur: 1.4 });
-    swap(p, lDot, 'نمط التداخل', FACE_X, LAB_Y, m('pat'), { fill: HOT, size: 44 });
-    // "as if each one went through both slits": a faint wave through both
-    nzWaves(p, D, { from: m('alone') - 4, amp: t => .55 * span01(t, m('both') - .4, m('both') + .9) });
-    lbl(p, 'لوحده', NZ.src[0], 590, m('alone'), { size: 34 });
-    NZ.slits.forEach(y => { const c = dotAt(p, NZ.barX, y, 18, { fill: 'none', stroke: HOT, 'stroke-width': 3 }, { o: 0 }); show(c, m('both'), .3); pulse(c, m('both') + .1); });
+    nzHits(g, fringe, ALL_HITS, i => i < FIRST_HITS ? -1 : a + (z - a) * ((i - FIRST_HITS) / (ALL_HITS - FIRST_HITS)) ** .55, { seed: 3, colour: ELEC, r: 3.2 });
+    nzBands(g, fringe, m('pat'), { o: .45, dur: 1.4, colour: TD.coral });
+    swap(g, lDot, 'نمط التداخل', FACE_X, LAB_Y, m('pat'), 'dark', { fill: TD.coral, size: 44 });
+    nzWaves(g, D + 1, { from: m('alone') - 4, colour: WAVE2, amp: t => .55 * span01(t, m('both') - .4, m('both') + .9) });
+    tsoft(g, 'لوحده', NZ.src[0], 590, m('alone'), 'dark', { size: 34 });
+    NZ.slits.forEach(y => { const c = dotAt(g, NZ.barX, y, 20, { fill: 'none', stroke: TD.coral, 'stroke-width': 3 }, { o: 0 }); show(c, m('both'), .3); pulse(c, m('both') + .1); });
   }],
 
   ['detector', 'جهاز القياس', (m, D) => {
-    const p = nzShot(D, [[0, 800, 400, 1.0], [m('dev') - .2, 860, 360, 1.08], [m('gone'), 1060, 390, 1.2], [D, 1100, 390, 1.26]], { fade: .35 }); bench(p, false);
-    lbl(p, 'إلكترونات', NZ.src[0], 530, -1, { fill: WAVE });
-    const pat = nzHits(p, fringe, ALL_HITS, () => -1, { seed: 3, colour: WAVE, r: 3.2 });
-    const bands = nzBands(p, fringe, -1, { o: .45 });
-    const lp = lbl(p, 'نمط التداخل', FACE_X, LAB_Y, -1, { fill: HOT, size: 44 });
-    // which slit? a question mark at each
-    const qs = NZ.slits.map(y => key(p, '؟', NZ.barX + 46, y + 14, m('which'), { size: 48, fill: HOT }));
-    // the device: a box with a lens watching the slits
-    const dev = G(p, { x: NZ.barX + 230, y: 200, o: 0 });
-    path(dev, 'M-46 -26H46V26H-46Z', { stroke: CREAM, 'stroke-width': 3, fill: BOARD });
-    mk('circle', { cx: -46, cy: 0, r: 12, fill: HOT }, dev);
-    path(dev, 'M-58 6L-224 120M-58 6L-224 240', { stroke: HOT, 'stroke-width': 2, 'stroke-dasharray': '6 6', 'stroke-opacity': .7 });
+    const g = tdShot(D, 'dark', [[0, 900, 400, 1.0], [m('dev') - .2, 860, 360, 1.08], [m('gone'), 1060, 390, 1.2], [D + 1, 1100, 390, 1.26]]);
+    bench(g, 'dark', false);
+    tsoft(g, 'إلكترونات', NZ.src[0], 530, -1, 'dark', { fill: ELEC });
+    const pat = nzHits(g, fringe, ALL_HITS, () => -1, { seed: 3, colour: ELEC, r: 3.2 });
+    const bands = nzBands(g, fringe, -1, { o: .45, colour: TD.coral });
+    const lp = tsoft(g, 'نمط التداخل', FACE_X, LAB_Y, -1, 'dark', { fill: TD.coral, size: 44 });
+    const qs = NZ.slits.map(y => key(g, '؟', NZ.barX + 46, y + 14, m('which'), { size: 48, fill: TD.gold }));
+    // the device: a flat box with a coral lens, its beam on the slits
+    const dev = G(g, { x: NZ.barX + 230, y: 200, o: 0 });
+    path(dev, 'M-52 -30H44L58 -40V20L44 30H-52Z', { fill: TD.rose });
+    path(dev, 'M44 -30L58 -40V20L44 30Z', { fill: TD.mauve });
+    mk('circle', { cx: -52, cy: 0, r: 14, fill: TD.coral }, dev); mk('circle', { cx: -52, cy: 0, r: 6, fill: TD.gold }, dev);
+    path(dev, 'M-60 6L-224 120M-60 6L-224 240', { stroke: TD.coral, 'stroke-width': 2.5, 'stroke-dasharray': '7 7', 'stroke-opacity': .8 });
     tw(dev, { o: 1 }, m('dev'), .6);
     qs.forEach(q => hide(q, m('dev'), .4));
-    lbl(p, 'جهاز بيقيس', NZ.barX + 230, 278, m('dev') + .3, { size: 34 });
-    // and the pattern is gone: two bands instead
-    p.shake(m('gone'), 7, .9);
+    tsoft(g, 'جهاز بيقيس', NZ.barX + 230, 282, m('dev') + .3, 'dark', { size: 34 });
+    g.shake(m('gone'), 8, .9);
     hide(pat, m('gone'), 1.2, lin); hide(bands, m('gone'), 1.2, lin);
-    nzHits(p, twoBand, 260, i => m('gone') + .3 + 1.6 * i / 260, { seed: 9, colour: WAVE, r: 3.2 });
-    const l2 = swap(p, lp, 'اختفى النمط', FACE_X, LAB_Y, m('gone') + .4, { size: 44 });
+    nzHits(g, twoBand, 260, i => m('gone') + .3 + 1.6 * i / 260, { seed: 9, colour: ELEC, r: 3.2 });
+    swap(g, lp, 'اختفى النمط', FACE_X, LAB_Y, m('gone') + .4, 'dark', { size: 44 });
+    tdOut(g, OUT(D), 'light', 'iris', { x: 800, y: 450 });
   }],
 
   ['measure', 'القياس مش النظر', (m, D) => {
-    const p = nzShot(D, null, { fade: .8 });
+    const g = tdShot(D, 'light');
     // right (read first): an eye that only looks, crossed out
-    const e = nzEye(p, 1130, 300, 300, D, { open: t => smooth01(span01(t, m('eye'), m('eye') + .8)), warm: false, t0: m('eye') - .2 });
-    lbl(p, 'نظرة بالعين', 1130, 470, m('eye') + .3);
-    const x = nzIcon(p, 'cross', 1130, 300, 4.2, m('meas') - .2, { stroke: HOT, w: 7 });
-    // left: the measurement as an interaction: a wave that hits the device and comes out a single path
-    const dev = G(p, { x: 470, y: 300, o: 0 });
-    path(dev, 'M-80 -46H80V46H-80Z', { stroke: CREAM, 'stroke-width': 4, fill: BOARD });
-    mk('circle', { cx: -80, cy: 0, r: 18, fill: HOT }, dev);
+    tdEye(g, 1130, 300, 300, D + 1, { cold: true, open: t => smooth01(span01(t, m('eye'), m('eye') + .8)), t0: m('eye') - .2 });
+    tsoft(g, 'نظرة بالعين', 1130, 470, m('eye') + .3, 'light');
+    tdIcon(g, 'cross', 1130, 300, 4.2, m('meas') - .2, TD.coral, { w: 7 });
+    // left: the measurement, an interaction: a wave goes in, one path comes out
+    const dev = G(g, { x: 470, y: 300, o: 0 });
+    path(dev, 'M-84 -48H70L94 -64V34L70 48H-84Z', { fill: TD.rose });
+    path(dev, 'M70 -48L94 -64V34L70 48Z', { fill: TD.mauve });
+    mk('circle', { cx: -84, cy: 0, r: 20, fill: TD.coral }, dev); mk('circle', { cx: -84, cy: 0, r: 8, fill: TD.gold }, dev);
     tw(dev, { o: 1 }, m('meas'), .6);
-    key(p, 'عملية القياس', 470, 470, m('meas') + .3, { size: 58, fill: HOT });
-    const ring = path(p, 'M150 300q30 -60 60 0t60 0', { stroke: WAVE, 'stroke-width': 3 }, { d: 0 });
-    draw(ring, m('meas') + .5, .8);
-    const lineOut = path(p, 'M550 300H760', { stroke: WAVE, 'stroke-width': 3 }, { d: 0 });
-    draw(lineOut, m('path'), .9);
-    lbl(p, 'المسار معروف', 680, 250, m('path') + .3, { fill: WAVE, size: 34 });
+    key(g, 'عملية القياس', 470, 470, m('meas') + .3, { size: 58, fill: TD.coral });
+    draw(path(g, 'M150 300q30 -60 60 0t60 0', { stroke: TD.violet, 'stroke-width': 4 }, { d: 0 }), m('meas') + .5, .8);
+    draw(path(g, 'M560 300H770', { stroke: TD.violet, 'stroke-width': 4 }, { d: 0 }), m('path'), .9);
+    tsoft(g, 'المسار معروف', 680, 250, m('path') + .3, 'light', { fill: TD.violet, size: 34 });
+    tdOut(g, OUT(D), 'light', 'rise');
   }],
 
   ['distinct', 'نفرّق بين حاجتين', (m, D) => {
-    const p = nzShot(D, null);
-    line(p, 'M800 140V600', .3, .8, 2, { stroke: COL.faint });
-    // right: what physics does not say
-    const a = key(p, 'الوعي بيغيّر الواقع', 1190, 330, m('mind'), { size: 62 });
-    strike(p, a, 1190, 330, m('mind') + 2.4, 62);
-    lbl(p, 'مش ده اللي الفيزياء بتقوله', 1190, 420, m('mind') + 2.8, { size: 32 });
-    // left: what the experiment shows
-    key(p, 'القياس والتفاعل', 410, 300, m('act'), { size: 62, fill: HOT });
-    key(p, 'بيأثّر في النتيجة', 410, 390, m('act') + 1.8, { size: 52 });
-    nzIcon(p, 'tick', 410, 490, 2, m('act') + 2.6, { stroke: HOT, w: 6 });
-    prog(() => {}, 0, D + 2.4);   // the end of the experiment: the music alone for a moment before the turn to us
+    const g = tdShot(D, 'light');
+    line(g, 'M800 140V600', .3, .8, 2, { stroke: TD.rose });
+    const a = key(g, 'الوعي بيغيّر الواقع', 1190, 330, m('mind'), { size: 62, fill: TD.plum });
+    strike(g, a, 1190, 330, m('mind') + 2.4, 62);
+    tsoft(g, 'مش ده اللي الفيزياء بتقوله', 1190, 420, m('mind') + 2.8, 'light', { size: 32 });
+    key(g, 'القياس والتفاعل', 410, 300, m('act'), { size: 62, fill: TD.coral });
+    key(g, 'بيأثّر في النتيجة', 410, 390, m('act') + 1.8, { size: 52, fill: TD.plum });
+    tdIcon(g, 'tick', 410, 490, 2, m('act') + 2.6, TD.coral, { w: 6 });
+    prog(() => {}, 0, D + 2.4);   // the turn: the music alone for a moment
+    tdOut(g, D + 2.4, 'light', 'sweep', { from: 'left' });
   }],
 
   // ---------- part 2: being seen ----------
   ['us', 'شبهنا', (m, D) => {
-    const p = nzShot(D, [[0, 800, 450, 1.0], [D, 800, 480, 1.12]]);
-    // the pattern, moved to the middle, turns into a person
-    const g = G(p, { x: 800 - FACE_X });
-    const bands = nzBands(g, fringe, .2, { dur: 1 });
+    const g = tdShot(D, 'light', [[0, 800, 450, 1.0], [D + 1, 800, 480, 1.1]]);
+    // the bands, in the middle, turn into a person
+    const gb = G(g, { x: 800 - FACE_X });
+    const bands = nzBands(gb, fringe, .2, { dur: 1, colour: TD.coral });
     hide(bands, m('us') + .4, 1.4, lin);
-    const me = nzPerson(p, 800, 640, 380, m('us') + .6, { dur: 1.2 });
-    lbl(p, 'إنت', 1010, 430, m('us') + 1.4, { size: 46 });
-    key(p, 'شخص واحد', 800, 150, m('one'), { size: 70 });
+    tdGlow(g, 800, 470, 300, m('us') + .4, 'coral', { o: .5, dur: 1.6 });
+    tdPerson(g, 800, 640, 360, m('us') + .6, { dur: 1.2 });
+    tsoft(g, 'إنت', 1010, 430, m('us') + 1.4, 'light', { size: 46 });
+    key(g, 'شخص واحد', 800, 150, m('one'), { size: 70, fill: TD.plum });
   }],
 
   ['copies', 'احتمالات كتير', (m, D) => {
-    const p = nzShot(D, [[0, 800, 480, 1.12], [m('many') + .4, 800, 440, 1.0]], { fade: .4 });
-    const cs = nzCopies(p, 800, 640, 380, 7, m('many'), { spread: 160 });
-    const me = nzPerson(p, 800, 640, 380, -1);
-    key(p, 'احتمالات كتير', 800, 150, m('many') + .3, { size: 70, fill: HOT });
-    lbl(p, 'نسخ مختلفة منك', 800, 210, m('many') + 1.6);
-    // "the human question we can borrow from the experiment": the copies settle back, the question comes next
-    cs.forEach(g => tw(g, { o: .18 }, m('borrow'), 1.2));
+    const g = tdShot(D, 'light', [[0, 800, 480, 1.1], [m('many') + .4, 800, 440, 1.0], [D + 1, 800, 440, 1.02]]);
+    const cs = [];
+    for (let i = 0; i < 7; i++) {
+      const k = i - 3; if (!k) continue;
+      const c = tdPerson(g, 800, 640, 360 * (1 - Math.abs(k) * .05), m('many') + Math.abs(k) * .12, { shirt: SHIRTS[(i + 1) % SHIRTS.length], o: .55 - Math.abs(k) * .07, hair: TD.slate, face: k < 0 ? 'l' : 'r' });
+      tw(c, { x: 800 + k * 165 }, m('many') + Math.abs(k) * .12, 1.1, out);
+      cs.push(c);
+    }
+    tdPerson(g, 800, 640, 360, -1);
+    key(g, 'احتمالات كتير', 800, 150, m('many') + .3, { size: 70, fill: TD.coral });
+    tsoft(g, 'نسخ مختلفة منك', 800, 212, m('many') + 1.6, 'light');
+    cs.forEach(c => tw(c, { o: .18 }, m('borrow'), 1.2));
+    tdOut(g, OUT(D), 'dark', 'fall');
   }],
 
   ['question', 'تحت الملاحظة', (m, D) => {
-    const p = nzShot(D, [[0, 800, 450, 1.0], [D, 800, 430, 1.08]]);
-    const q = say(p, ['إيه اللي بيحصل لنا', 'لما بنحس إننا تحت الملاحظة؟'], 800, 290, m('q'), m('q') + 3.4, { size: 66, anchor: 'middle', lh: 1.45 });
+    const g = tdShot(D, 'dark');
+    const q = say(g, ['إيه اللي بيحصل لنا', 'لما بنحس إننا تحت الملاحظة؟'], 800, 290, m('q'), m('q') + 3.4, { size: 64, anchor: 'middle', lh: 1.45, fill: TD.shirt });
     put(q, { x: 0, y: 0, o: 1 });
     tw(q, { y: -150, o: 0 }, m('alone') - .9, .8, io);
-    nzLight(p, 800, 470, 300, m('alone') - .3, { o: .9 });
-    nzPerson(p, 800, 640, 300, m('alone') - .1);
-    lbl(p, 'لوحدك', 800, 230, m('alone') + .4, { size: 44 });
+    tdSpot(g, 800, 640, 300, m('alone') - .4, { warm: true });
+    tdPerson(g, 800, 640, 270, m('alone') - .1, { dark: true });
+    tsoft(g, 'لوحدك', 800, 230, m('alone') + .4, 'dark', { size: 44 });
+    tdOut(g, OUT(D), 'light', 'iris', { x: 800, y: 520 });
   }],
 
   ['alone', 'لوحدك', (m, D) => {
-    const p = nzShot(D, [[0, 800, 500, 1.16], [D, 800, 430, 1.0]], { fade: .4 });
-    const lt = nzLight(p, 800, 470, 300, -1, { o: .9 });
-    const me = nzPerson(p, 800, 640, 300, -1);
-    // what you do when no one watches, one at a time around you
-    nzIcon(p, 'note', 520, 330, 1.6, m('sing'));
-    nzIcon(p, 'spark', 620, 170, 1.5, m('try'));
-    nzIcon(p, 'bubble', 980, 170, 1.6, m('say'));
-    nzIcon(p, 'smile', 1080, 330, 1.6, m('laugh'));
-    // and you let yourself be: the light grows, the person stands taller
+    const g = tdShot(D, 'light', [[0, 800, 500, 1.16], [D + 1, 800, 430, 1.0]]);
+    const lt = tdGlow(g, 800, 480, 330, -1, 'warm', { o: .9 });
+    const me = tdPerson(g, 800, 640, 300, -1);
+    tdIcon(g, 'note', 520, 330, 1.6, m('sing'), TD.coral);
+    tdIcon(g, 'spark', 620, 170, 1.5, m('try'), TD.gold, { w: 6 });
+    tdIcon(g, 'bubble', 980, 170, 1.6, m('say'), TD.violet);
+    tdIcon(g, 'smile', 1080, 330, 1.6, m('laugh'), TD.coral);
+    // and you let yourself be: arms open, the light grows
+    const free = tdPerson(g, 800, 640, 300, -1, { pose: 'open', o: 0 });
+    repose(me, free, m('free'), .6);
     tw(lt, { s: 1.25 }, m('free'), 2.5, io);
-    tw(me, { s: 1.06 }, m('free'), 2.5, io);
   }],
 
   ['watched', 'حد بيراقبك', (m, D) => {
-    const p = nzShot(D, [[0, 800, 430, 1.0], [m('watch') + .7, 800, 380, 1.12], [m('choose'), 800, 470, 1.18]], { fade: .4 });
-    const lt = nzLight(p, 800, 470, 375, -1, { o: .9 });
-    const me = nzPerson(p, 800, 640, 300, -1); put(me, { s: 1.06 });
-    const ic = [['note', 520, 330, 1.6], ['spark', 620, 170, 1.5], ['bubble', 980, 170, 1.6], ['smile', 1080, 330, 1.6]]
-      .map(([n, x, y, s]) => nzIcon(p, n, x, y, s, -1));
-    // eyes open above: cold light, the warm one fades
-    [[300, 150], [1300, 150]].forEach(([x, y], i) => nzEye(p, x, y, 190, D, { warm: false, open: t => smooth01(span01(t, m('watch') + i * .2, m('watch') + .9 + i * .2)), look: t => .5 * Math.sin(t * .7 + i), t0: m('watch') - .2 }));
+    const g = tdShot(D, 'light', [[0, 800, 430, 1.0], [m('watch') + .7, 800, 380, 1.12], [m('choose'), 800, 470, 1.18], [D + 1, 800, 470, 1.18]]);
+    const lt = tdGlow(g, 800, 480, 410, -1, 'warm', { o: .9 });
+    const open = tdPerson(g, 800, 640, 300, -1, { pose: 'open' });
+    const ic = [['note', 520, 330, 1.6, TD.coral], ['spark', 620, 170, 1.5, TD.gold], ['bubble', 980, 170, 1.6, TD.violet], ['smile', 1080, 330, 1.6, TD.coral]]
+      .map(([n, x, y, s, c]) => tdIcon(g, n, x, y, s, -1, c));
+    // eyes open in the corners: the warm light goes cold
+    [[300, 150], [1300, 150]].forEach(([x, y], i) => tdEye(g, x, y, 200, D + 1, { cold: true, open: t => smooth01(span01(t, m('watch') + i * .2, m('watch') + .9 + i * .2)), look: t => .5 * Math.sin(t * .7 + i), t0: m('watch') - .2 }));
     hide(lt, m('watch'), 1.4, lin);
-    nzLight(p, 800, 300, 520, m('watch') + .2, { warm: false, o: 1 });
-    // each thing goes back in
+    tdGlow(g, 800, 330, 560, m('watch') + .2, 'cold');
+    g.shake(m('watch'), 3, .6);
     hide(ic[2], m('back'), .6); hide(ic[3], m('laugh'), .6); [ic[0], ic[1]].forEach(e => hide(e, m('hide'), .6));
-    tw(me, { s: .86 }, m('hide'), 1.4, io);
-    // and one acceptable version is chosen: a mask
-    nzCopies(p, 800, 640, 300 * .86, 5, m('choose') - .4, { spread: 170, o: .4 });
-    nzMask(p, 800, head(640, 300, .86), 1.05, m('choose') + 1.4);
+    // the body closes: arms round itself, smaller
+    const hug = tdPerson(g, 800, 640, 300, -1, { pose: 'hug', o: 0 });
+    repose(open, hug, m('back'), .5);
+    tw(hug, { s: .86 }, m('hide'), 1.4, io);
+    // and one acceptable version is chosen: copies, then a mask
+    for (let i = 0; i < 5; i++) { const k = i - 2; if (!k) continue; const c = tdPerson(g, 800, 640, 258, m('choose') - .4 + Math.abs(k) * .1, { pose: 'stand', shirt: SHIRTS[i + 1], o: .35, face: k < 0 ? 'l' : 'r' }); tw(c, { x: 800 + k * 170 }, m('choose') - .4, 1, out); }
+    nzMask(g, 800, 640 - 300 * .86 * .9, 1.0, m('choose') + 1.4);
+    tdOut(g, OUT(D), 'light', 'sweep', { from: 'left' });
   }],
 
   ['mask', 'النسخة الأقل رفضًا', (m, D) => {
-    const p = nzShot(D, null);
-    // right: the version that is like you, set aside
-    const lt = nzLight(p, 1100, 470, 300, m('you') - .3, { o: .8 });
-    const you = nzPerson(p, 1100, 640, 300, m('you') - .3);
-    lbl(p, 'النسخة اللي تشبهك', 1100, 230, m('you') + .3);
+    const g = tdShot(D, 'light');
+    const lt = tdGlow(g, 1100, 480, 300, m('you') - .3, 'warm', { o: .8 });
+    const you = tdPerson(g, 1100, 640, 300, m('you') - .3);
+    tsoft(g, 'النسخة اللي تشبهك', 1100, 230, m('you') + .3, 'light');
     tw(you, { o: .35 }, m('safe') - .2, 1); hide(lt, m('safe') - .2, 1);
-    // left: the one less likely to be rejected, masked, in the cold light, under an eye
-    nzLight(p, 500, 400, 380, m('safe'), { warm: false });
-    nzPerson(p, 500, 640, 300, m('safe'));
-    nzMask(p, 500, head(640, 300), 1.05, m('safe') + .3);
-    nzEye(p, 500, 110, 170, D, { warm: false, open: t => smooth01(span01(t, m('safe') + .2, m('safe') + 1)), t0: m('safe') });
-    lbl(p, 'النسخة الأقل رفضًا', 500, 230, m('safe') + .8, { fill: CREAM });
+    tdGlow(g, 500, 420, 380, m('safe'), 'cold');
+    const mp = tdPerson(g, 500, 640, 300, m('safe'), { shirt: '#b5a5b0', skin: '#c9b8c2', hair: TD.slate });
+    maskOn(g, mp, m('safe') + .3);
+    tdEye(g, 500, 110, 170, D + 1, { cold: true, open: t => smooth01(span01(t, m('safe') + .2, m('safe') + 1)), t0: m('safe') });
+    tsoft(g, 'النسخة الأقل رفضًا', 500, 230, m('safe') + .8, 'light', { fill: TD.plum });
+    tdOut(g, OUT(D), 'light', 'rise');
   }],
 
   ['brown', 'Brené Brown', (m, D) => {
-    const p = nzShot(D, null);
-    const name = key(p, 'Brené Brown', 800, 260, m('bb'), { size: 92 });
-    const role = lbl(p, 'باحثة', 800, 320, m('bb') + .8, { size: 36 });
-    const sh = key(p, 'الخزي', 1080, 470, m('shame'), { size: 74, fill: HOT });
-    const be = key(p, 'الانتماء', 520, 470, m('bel'), { size: 74 });
-    // the need it strikes at: belonging, a ring of people around a heart
+    const g = tdShot(D, 'light');
+    const name = key(g, 'Brené Brown', 800, 260, m('bb'), { size: 92, fill: TD.plum });
+    const role = tsoft(g, 'باحثة', 800, 320, m('bb') + .8, 'light', { size: 36 });
+    const sh = key(g, 'الخزي', 1080, 470, m('shame'), { size: 74, fill: TD.coral });
+    const be = key(g, 'الانتماء', 520, 470, m('bel'), { size: 74, fill: TD.violet });
     [name, role, sh, be].forEach(e => tw(e, { y: st(e).y - 120, o: 0 }, m('need') - 1, .9, io));
-    const R = 190;
-    for (let k = 0; k < 8; k++) {
-      const a = -Math.PI / 2 + k * Math.PI / 4;
-      nzPerson(p, 800 + R * 1.25 * Math.cos(a), 470 + R * .7 * Math.sin(a) + 50, 110, m('need') - .2 + k * .12, { w: 2.4 });
-    }
-    nzIcon(p, 'heart', 800, 450, 1.8, m('need') + 1, { stroke: HOT, w: 4 });
-    lbl(p, 'يستحق الحب والانتماء', 800, 160, m('need') + .8, { fill: CREAM, size: 46 });
+    const spots = Array.from({ length: 8 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 4; return [800 + 240 * Math.cos(a), 470 + 140 * Math.sin(a) + 60, 'stand', 'f']; });
+    tdCrowd(g, spots, 120, m('need') - .2);
+    tdGlow(g, 800, 450, 160, m('need') + .8, 'coral', { o: .7 });
+    tdIcon(g, 'heart', 800, 450, 1.9, m('need') + 1, TD.coral, { fill: TD.coral, w: 3 });
+    tsoft(g, 'يستحق الحب والانتماء', 800, 160, m('need') + .8, 'light', { fill: TD.plum, size: 46 });
+    tdOut(g, OUT(D), 'dark', 'sweep', { from: 'right' });
   }],
 
   ['shame', 'الخزي', (m, D) => {
-    const p = nzShot(D, [[0, 1000, 450, 1.0], [D, 1150, 470, 1.18]]);
-    // a person bowed, a shadow over them
-    nzLight(p, 1200, 360, 380, .2, { warm: false, o: .8 });
-    const me = nzPerson(p, 1200, 640, 320, .3);
-    tw(me, { r: 8, s: .92 }, m('q') - .5, 2, io);
-    const did = key(p, 'عملت حاجة غلط', 560, 230, m('did'), { size: 58 });
+    const g = tdShot(D, 'dark', [[0, 1000, 450, 1.0], [D + 1, 1150, 470, 1.16]]);
+    tdSpot(g, 1200, 640, 300, .2, { warm: false, o: .4 });
+    tdPerson(g, 1200, 640, 330, .3, { pose: 'kneel', face: 'r', dark: true });
+    tdGlow(g, 1196, 470, 120, m('q') - .4, 'coral', { o: .9, dur: 2 });   // the ache in the chest
+    const did = key(g, 'عملت حاجة غلط', 560, 230, m('did'), { size: 58, fill: TD.shirt });
     tw(did, { o: .25 }, m('q') - .3, .6);
-    say(p, ['«أنا نفسي فيا حاجة غلط.', 'ولو الناس شافوني على حقيقتي،', 'مش هيقبلوني»'], 560, 360, m('q'), D - .6, { size: 50, anchor: 'middle', lh: 1.5, fill: CREAM });
+    say(g, ['«أنا نفسي فيا حاجة غلط.', 'ولو الناس شافوني على حقيقتي،', 'مش هيقبلوني»'], 560, 360, m('q'), D - .6, { size: 50, anchor: 'middle', lh: 1.5, fill: TD.shirt });
+    tdOut(g, OUT(D), 'light', 'iris', { x: 1150, y: 470 });
   }],
 
   ['differ', 'الندم والخزي', (m, D) => {
-    const p = nzShot(D, null);
-    line(p, 'M800 160V600', .2, .6, 2, { stroke: COL.faint });
-    // right: regret, about an act: the cross is on a thing done
-    nzPerson(p, 1100, 600, 260, m('regret') - .2);
-    const act = G(p, { x: 1260, y: 520 }); path(act, 'M-34 -34H34V34H-34Z', { stroke: CREAM, 'stroke-width': 3, fill: BOARD });
-    put(act, { o: 0 }); show(act, m('regret'), .5);
-    nzIcon(p, 'cross', 1260, 520, 1.4, m('regret') + .6, { stroke: HOT, w: 5 });
-    lbl(p, 'التصرّف غلط', 1100, 220, m('regret') + .4, { size: 46 });
-    // left: shame, about the self: the cross is on the person
-    nzPerson(p, 500, 600, 260, m('self') - .2);
-    nzIcon(p, 'cross', 500, 450, 5, m('self') + .8, { stroke: HOT, w: 8 });
-    lbl(p, 'أنا غلط', 500, 220, m('self') + .4, { size: 46, fill: HOT });
+    const g = tdShot(D, 'light');
+    line(g, 'M800 160V600', .2, .6, 2, { stroke: TD.rose });
+    tdPerson(g, 1100, 600, 260, m('regret') - .2, { face: 'r' });
+    box(g, 1228, 488, 64, 64, m('regret'), { fill: TD.rose, side: TD.mauve, depth: 18 });
+    tdIcon(g, 'cross', 1262, 515, 1.3, m('regret') + .6, TD.coral, { w: 6 });
+    tsoft(g, 'التصرّف غلط', 1100, 220, m('regret') + .4, 'light', { size: 46, fill: TD.plum });
+    tdPerson(g, 500, 600, 260, m('self') - .2, { pose: 'down' });
+    tdIcon(g, 'cross', 500, 460, 5, m('self') + .8, TD.coral, { w: 9 });
+    tsoft(g, 'أنا غلط', 500, 220, m('self') + .4, 'light', { size: 46, fill: TD.coral });
   }],
 
   ['paths', 'طريقين', (m, D) => {
-    const p = nzShot(D, null, { fade: .4 });
-    const g = G(p, {});
-    line(g, 'M800 160V600', -1, .1, 2, { stroke: COL.faint });
-    nzPerson(g, 1100, 600, 260, -1); nzPerson(g, 500, 600, 260, -1);
-    lbl(g, 'التصرّف غلط', 1100, 220, -1, { size: 46 }); lbl(g, 'أنا غلط', 500, 220, -1, { size: 46, fill: HOT });
-    // regret can change you: an arrow upward
-    const up = line(g, 'M1220 560V300M1196 330L1220 300L1244 330', m('first') + .2, .9, 4, { stroke: HOT });
-    lbl(g, 'بيساعدك تتغيّر', 1100, 280, m('first') + .8, { size: 36, fill: HOT });
-    // shame makes you hide: a wall goes up in front of the person
-    const wall = mk('rect', { x: 400, y: 330, width: 200, height: 280, fill: BOARD, stroke: CREAM, 'stroke-width': 3 }, g);
-    put(wall, { o: 0 }); show(wall, m('hide') - .2, .7);
-    lbl(g, 'بتخفي نفسك', 500, 290, m('hide') + .3, { size: 36 });
-    // those with a strong sense of belonging: the ring of people again
-    tw(g, { o: 0 }, m('strong') - .2, .8);
-    for (let k = 0; k < 8; k++) {
-      const a = -Math.PI / 2 + k * Math.PI / 4;
-      nzPerson(p, 800 + 240 * Math.cos(a), 450 + 130 * Math.sin(a) + 60, 110, m('strong') + .3 + k * .1, { w: 2.4 });
-    }
-    lbl(p, 'إحساس قوي بالانتماء', 800, 170, m('strong') + .6, { size: 46, fill: CREAM });
+    const g = tdShot(D, 'light');
+    const gg = G(g, {});
+    line(gg, 'M800 160V600', -1, .1, 2, { stroke: TD.rose });
+    tdPerson(gg, 1100, 600, 260, -1, { face: 'r' }); tdPerson(gg, 500, 600, 260, -1, { pose: 'down' });
+    tsoft(gg, 'التصرّف غلط', 1100, 220, -1, 'light', { size: 46, fill: TD.plum }); tsoft(gg, 'أنا غلط', 500, 220, -1, 'light', { size: 46, fill: TD.coral });
+    line(gg, 'M1230 560V300M1204 330L1230 300L1256 330', m('first') + .2, .9, 5, { stroke: TD.coral });
+    tsoft(gg, 'بيساعدك تتغيّر', 1100, 280, m('first') + .8, 'light', { size: 36, fill: TD.coral });
+    box(gg, 388, 330, 210, 280, m('hide') - .2, { fill: TD.mauve, side: '#6f5568' });
+    tsoft(gg, 'بتخفي نفسك', 500, 290, m('hide') + .3, 'light', { size: 36 });
+    tw(gg, { o: 0 }, m('strong') - .2, .8);
+    const spots = Array.from({ length: 8 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 4; return [800 + 250 * Math.cos(a), 450 + 130 * Math.sin(a) + 70, 'stand', 'f']; });
+    tdCrowd(g, spots, 120, m('strong') + .3);
+    tsoft(g, 'إحساس قوي بالانتماء', 800, 170, m('strong') + .6, 'light', { size: 46, fill: TD.plum });
+    tdOut(g, OUT(D), 'light', 'rise');
   }],
 
   ['worthy', 'مش كاملين', (m, D) => {
-    const p = nzShot(D, [[0, 800, 470, 1.15], [m('worth'), 800, 450, 1.0]]);
-    key(p, 'يستحقوا الحب والانتماء', 800, 170, m('worth'), { size: 70 });
-    nzLight(p, 800, 460, 260, m('worth') + .5, { o: .8 });
-    nzPerson(p, 800, 600, 250, m('worth') + .4);
-    // an imperfect circle, still whole: drawn by hand, with a wobble
-    const R = 200, pts = [];
+    const g = tdShot(D, 'light', [[0, 800, 470, 1.15], [m('worth'), 800, 450, 1.0], [D + 1, 800, 450, 1.03]]);
+    key(g, 'يستحقوا الحب والانتماء', 800, 170, m('worth'), { size: 70, fill: TD.plum });
+    tdGlow(g, 800, 470, 280, m('worth') + .5, 'warm', { o: .85 });
+    tdPerson(g, 800, 610, 260, m('worth') + .4);
+    const R = 205, pts = [];
     for (let k = 0; k <= 64; k++) { const a = k / 64 * Math.PI * 2, r = R + 9 * Math.sin(a * 5) + 6 * Math.cos(a * 3); pts.push([800 + r * Math.cos(a), 470 + r * .95 * Math.sin(a)]); }
-    line(p, 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L'), m('imp'), 1.6, 3, { stroke: HOT });
-    lbl(p, 'مش كاملين', 1160, 380, m('imp') + .5, { fill: HOT, size: 44 });
-    const k = key(p, 'الكمال', 400, 470, m('perf'), { size: 64 });
-    strike(p, k, 400, 470, m('perf') + .9, 64);
+    line(g, 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L'), m('imp'), 1.6, 5, { stroke: TD.coral });
+    tsoft(g, 'مش كاملين', 1170, 380, m('imp') + .5, 'light', { fill: TD.coral, size: 44 });
+    const k = key(g, 'الكمال', 400, 470, m('perf'), { size: 64, fill: TD.plum });
+    strike(g, k, 400, 470, m('perf') + .9, 64);
+    tdOut(g, OUT(D), 'light', 'sweep', { from: 'right' });
   }],
 
   ['courage', 'شجاعة', (m, D) => {
-    const p = nzShot(D, [[0, 800, 450, 1.04], [m('real'), 700, 470, 1.12], [D, 680, 470, 1.16]]);
-    key(p, 'شجاعة', 800, 170, m('cour'), { size: 96, fill: HOT });
-    // fear stays: a large shadow behind
-    const fear = nzPerson(p, 900, 640, 420, m('nofear') - .3, { stroke: COL.faint, fill: 'none', w: 2 });
-    lbl(p, 'الخوف', 1060, 330, m('nofear') + .3, { size: 38 });
-    // and still you step forward, into the light
-    const lt = nzLight(p, 640, 460, 280, m('real'), { o: .9 });
-    const me = nzPerson(p, 760, 640, 300, .2);
+    const g = tdShot(D, 'light', [[0, 800, 450, 1.04], [m('real'), 700, 470, 1.12], [D + 1, 680, 470, 1.16]]);
+    key(g, 'شجاعة', 800, 170, m('cour'), { size: 96, fill: TD.coral });
+    // fear stays: a large flat shadow behind
+    tdPerson(g, 930, 640, 440, m('nofear') - .3, { shirt: TD.plum, pants: TD.plum, skin: TD.plum, hair: TD.plum, o: .18 });
+    tsoft(g, 'الخوف', 1090, 330, m('nofear') + .3, 'light', { size: 38 });
+    tdGlow(g, 640, 470, 290, m('real'), 'warm', { o: .9 });
+    const me = tdPerson(g, 760, 640, 300, .2, { face: 'l' });
     tw(me, { x: 640 }, m('real'), 1.6, io);
-    lbl(p, 'حقيقي', 640, 280, m('real') + 1, { size: 46, fill: HOT });
+    tsoft(g, 'حقيقي', 640, 280, m('real') + 1, 'light', { size: 46, fill: TD.coral });
   }],
 
   ['vuln', 'Vulnerability', (m, D) => {
-    const p = nzShot(D, null);
-    const row = [['heart', 1250, 'love', '«بحبك»'], ['seed', 950, 'proj', 'مشروع ممكن يفشل'], ['q', 650, 'know', 'مش عارف'], ['book', 350, 'story', 'حكايتك كاملة']];
-    row.forEach(([ic, x, mark, txt]) => {
-      nzIcon(p, ic, x, 300, 2, m(mark), { stroke: ic === 'heart' ? HOT : CREAM, w: 4 });
-      lbl(p, txt, x, 430, m(mark) + .4, { size: 36 });
+    const g = tdShot(D, 'light');
+    const row = [['heart', 1250, 'love', '«بحبك»', TD.coral], ['seed', 950, 'proj', 'مشروع ممكن يفشل', '#5b8f6a'], ['q', 650, 'know', 'مش عارف', TD.violet], ['book', 350, 'story', 'حكايتك كاملة', TD.mauve]];
+    row.forEach(([ic, x, mark, txt, c]) => {
+      tdGlow(g, x, 300, 110, m(mark), ic === 'heart' ? 'coral' : 'warm', { o: .6 });
+      tdIcon(g, ic, x, 300, 2, m(mark), c, { w: 5, fill: ic === 'heart' ? TD.coral : 'none' });
+      tsoft(g, txt, x, 430, m(mark) + .4, 'light', { size: 36 });
     });
-    key(p, 'Vulnerability', 800, 590, m('v'), { size: 86, fill: HOT });
+    key(g, 'Vulnerability', 800, 590, m('v'), { size: 86, fill: TD.coral });
   }],
 
   ['exposed', 'مكشوف', (m, D) => {
-    const p = nzShot(D, null);
-    // open arms: the person with arms drawn out from the shoulders
-    const lt = nzLight(p, 800, 440, 320, m('open') - .3, { o: .9 });
-    const me = nzPerson(p, 800, 640, 300, .2);
-    const arms = line(p, 'M745 470L620 380M855 470L980 380', m('open'), .9, 4);
-    lbl(p, 'مكشوف إنسانيًا', 800, 200, m('open') + .5, { size: 48 });
-    // the fear of rejection: a cold eye, and the person turns away
-    nzEye(p, 1250, 200, 200, D, { warm: false, open: t => smooth01(span01(t, m('rej'), m('rej') + .8)), t0: m('rej') - .2 });
-    lbl(p, 'الرفض', 1250, 320, m('rej') + .4, { size: 40 });
-    hide(arms, m('run') - .2, .4); hide(lt, m('run'), .8);
-    tw(me, { x: 420, o: .6 }, m('run'), 1.6, io);
-    line(p, 'M780 520H600M628 500L600 520L628 540', m('run') + .5, .6, 3, { stroke: SOFT });
-    prog(() => {}, 0, D + 2);   // the end of the part about being seen: a breath before the two gazes
+    const g = tdShot(D, 'light');
+    const lt = tdGlow(g, 800, 440, 330, m('open') - .3, 'warm', { o: .9 });
+    const op = tdPerson(g, 800, 640, 300, .2, { pose: 'open' });
+    tsoft(g, 'مكشوف إنسانيًا', 800, 200, m('open') + .5, 'light', { size: 48, fill: TD.plum });
+    tdEye(g, 1250, 200, 200, D + 1, { cold: true, open: t => smooth01(span01(t, m('rej'), m('rej') + .8)), t0: m('rej') - .2 });
+    tsoft(g, 'الرفض', 1250, 320, m('rej') + .4, 'light', { size: 40 });
+    const run = tdPerson(g, 800, 640, 300, -1, { pose: 'hug', face: 'l', o: 0 });
+    repose(op, run, m('run') - .3, .4); hide(lt, m('run'), .8);
+    tw(run, { x: 420, o: .7 }, m('run'), 1.6, io);
+    line(g, 'M780 520H600M628 500L600 520L628 540', m('run') + .5, .6, 4, { stroke: TD.mauve });
+    prog(() => {}, 0, D + 2);   // a breath before the two gazes
+    tdOut(g, D + 2, 'dark', 'sweep', { from: 'right' });
   }],
 
   // ---------- part 3: two ways of looking ----------
   ['numb', 'نخدّر المشاعر', (m, D) => {
-    const p = nzShot(D, [[0, 1050, 420, 1.15], [m('sad') - .6, 800, 420, 1.15], [m('door') - .6, 560, 420, 1.15], [m('life') + 1.2, 800, 430, 1.0]]);
-    key(p, 'مش بنقدر نخدّر بشكل انتقائي', 800, 130, m('numb'), { size: 50 });
-    // three pairs of bars: lower the painful one and its partner sinks too
+    const g = tdShot(D, 'dark', [[0, 1050, 420, 1.15], [m('sad') - .6, 800, 420, 1.15], [m('door') - .6, 560, 420, 1.15], [m('life') + 1.2, 800, 430, 1.0]]);
+    key(g, 'مش بنقدر نخدّر بشكل انتقائي', 800, 130, m('numb'), { size: 50, fill: TD.shirt });
     const BASE = 560, H = 290;
-    const bar = (x, colour, t0) => {
-      const r = mk('rect', { x: x - 34, width: 68, y: BASE, height: 0, rx: 6, fill: colour, 'fill-opacity': .9 }, p);
-      const set = h => { r.setAttribute('y', (BASE - h).toFixed(1)); r.setAttribute('height', h.toFixed(1)); };
-      return { r, set };
+    const bar = (x, colour) => {
+      const r = mk('rect', { x: x - 34, width: 68, y: BASE, height: 0, rx: 8, fill: colour }, g);
+      return h => { r.setAttribute('y', (BASE - h).toFixed(1)); r.setAttribute('height', h.toFixed(1)); };
     };
     const pair = (cx, a, b, tIn, tDown) => {
-      const A = bar(cx + 55, SOFT), B = bar(cx - 55, HOT);
-      prog(q => { const h = H * q * (1 - .75 * 0); A.set(h); B.set(h); }, tIn, .9, out);
-      prog(q => { const h = H * (1 - .72 * q); A.set(h); B.set(h); }, tDown, 1.6, io);
-      lbl(p, a, cx + 55, BASE + 50, tIn + .2, { size: 32 });
-      lbl(p, b, cx - 55, BASE + 50, tIn + .2, { size: 32, fill: HOT });
-      line(p, `M${cx + 55} ${BASE - H - 20}H${cx - 55}`, tIn + .6, .5, 2, { stroke: COL.faint });
+      const A = bar(cx + 55, TD.violet), Bb = bar(cx - 55, TD.coral);
+      prog(q => { A(H * q); Bb(H * q); }, tIn, .9, out);
+      prog(q => { const h = H * (1 - .72 * q); A(h); Bb(h); }, tDown, 1.6, io);
+      tsoft(g, a, cx + 55, BASE + 50, tIn + .2, 'dark', { size: 32 });
+      tsoft(g, b, cx - 55, BASE + 50, tIn + .2, 'dark', { size: 32, fill: TD.coral });
+      line(g, `M${cx + 55} ${BASE - H - 20}H${cx - 55}`, tIn + .6, .5, 2, { stroke: SOFT_ON.dark });
     };
     pair(1200, 'الخوف', 'الفرح', m('fear') - .3, m('joy') + .2);
     pair(800, 'الحزن', 'الحب', m('sad') - .3, m('love') + .2);
     pair(400, 'الوجع', 'الحياة', m('door') - .3, m('life') + .2);
-    nzIcon(p, 'door', 250, 430, 1.3, m('door') + .4, { w: 4 });
+    tdIcon(g, 'door', 250, 430, 1.3, m('door') + .4, TD.shirt, { w: 4 });
   }],
 
   ['gaze1', 'نظرة بتفتّش', (m, D) => {
-    const p = nzShot(D, [[0, 800, 450, 1.0], [m('shrink') + .2, 800, 500, 1.05], [m('shrink') + 1.6, 800, 540, 1.35]]);
-    lbl(p, 'مش كل نظرة زي التانية', 800, 120, m('every'), { size: 44 });
-    // a searching eye: cold, scanning back and forth
-    nzEye(p, 1220, 260, 260, D, { warm: false, open: t => smooth01(span01(t, m('search') - .4, m('search') + .5)), look: t => -.6 + .5 * Math.sin((t - m('search')) * 2.2), t0: m('search') - .5 });
-    nzLight(p, 800, 420, 360, m('search'), { warm: false });
-    const me = nzPerson(p, 800, 640, 320, .3);
-    // marks found on the person, then the whole person reduced to one mistake
-    const marks = [[760, 470], [850, 520], [790, 580], [830, 360]].map(([x, y], i) => nzIcon(p, 'cross', x, y, .7, m('search') + .9 + i * .45, { stroke: HOT, w: 3 }));
+    const g = tdShot(D, 'dark', [[0, 800, 450, 1.0], [m('shrink') + .2, 800, 500, 1.05], [m('shrink') + 1.6, 800, 540, 1.35], [D + 1, 800, 540, 1.38]]);
+    tsoft(g, 'مش كل نظرة زي التانية', 800, 120, m('every'), 'dark', { size: 44 });
+    tdEye(g, 1220, 260, 260, D + 1, { cold: true, open: t => smooth01(span01(t, m('search') - .4, m('search') + .5)), look: t => -.6 + .5 * Math.sin((t - m('search')) * 2.2), t0: m('search') - .5 });
+    // its beam: a cold light sweeping over the person
+    const beam = tdGlow(g, 800, 470, 230, m('search'), 'cold', { o: 1 });
+    clockRun(t => put(beam, { x: 800 + 90 * Math.sin((t - m('search')) * 2.2), y: 470 }), D + 1, { tail: true });
+    const me = tdPerson(g, 800, 640, 320, .3, { dark: true });
+    const marks = [[760, 470], [850, 520], [790, 580], [830, 360]].map(([x, y], i) => tdIcon(g, 'cross', x, y, .7, m('search') + .9 + i * .45, TD.coral, { w: 4 }));
     tw(me, { s: .25, o: .2 }, m('shrink') + .3, 1.4, io);
     marks.forEach(e => hide(e, m('shrink') + .3, .8));
-    nzIcon(p, 'cross', 800, 560, 2.6, m('shrink') + 1.2, { stroke: HOT, w: 6 });
-    lbl(p, 'غلطة', 800, 470, m('shrink') + 1.6, { size: 40, fill: HOT });
+    tdIcon(g, 'cross', 800, 560, 2.6, m('shrink') + 1.2, TD.coral, { w: 7 });
+    tsoft(g, 'غلطة', 800, 470, m('shrink') + 1.6, 'dark', { size: 40, fill: TD.coral });
+    tdOut(g, OUT(D), 'light', 'iris', { x: 800, y: 500 });
   }],
 
   ['gaze2', 'نظرة بتشوفك', (m, D) => {
-    const p = nzShot(D, [[0, 800, 520, 1.3], [m('whole') + .4, 800, 450, 1.0]]);
-    // a warm eye; the person whole again, held in its light
-    nzEye(p, 380, 260, 260, D, { open: t => smooth01(span01(t, .2, 1.1)), look: t => .6, t0: 0 });
-    nzLight(p, 800, 440, 380, m('whole') - .2, { o: 1, dur: 1.8 });
-    const me = nzPerson(p, 800, 640, 320, m('whole') - .1, { dur: 1.2 });
-    lbl(p, 'إنسان كامل', 800, 230, m('whole') + .6, { size: 50, fill: HOT });
+    const g = tdShot(D, 'light', [[0, 800, 520, 1.3], [m('whole') + .4, 800, 450, 1.0], [D + 1, 800, 450, 1.02]]);
+    tdEye(g, 380, 260, 260, D + 1, { open: t => smooth01(span01(t, .2, 1.1)), look: () => .6, t0: 0 });
+    tdGlow(g, 800, 440, 400, m('whole') - .2, 'warm', { o: 1, dur: 1.8 });
+    tdPerson(g, 800, 640, 320, m('whole') - .1, { dur: 1.2 });
+    tsoft(g, 'إنسان كامل', 800, 230, m('whole') + .6, 'light', { size: 50, fill: TD.coral });
   }],
 
   ['two', 'مقبول أو حقيقي', (m, D) => {
-    const p = nzShot(D, null);
-    const g = G(p, {});
-    line(g, 'M800 160V600', .1, .6, 2, { stroke: COL.faint });
-    // right: under the first gaze, acceptable: the mask
-    nzLight(g, 1100, 420, 300, m('first'), { warm: false });
-    nzPerson(g, 1100, 620, 280, m('first'));
-    nzMask(g, 1100, head(620, 280), 1, m('first') + .5);
-    lbl(g, 'مقبول', 1100, 230, m('acc'), { size: 48 });
-    // left: under the second, room to be real
-    nzLight(g, 500, 420, 320, m('second'), { o: .95 });
-    nzPerson(g, 500, 620, 280, m('second'));
-    lbl(g, 'حقيقي', 500, 230, m('real'), { size: 48, fill: HOT });
-    // the question
-    tw(g, { o: .12 }, m('who') - .5, .8);
-    say(p, ['مين بيشوفني؟'], 800, 430, m('who'), m('who') + 1, { size: 84, anchor: 'middle' });
+    const g = tdShot(D, 'light');
+    const gg = G(g, {});
+    // right half turns plum: the cold gaze's side
+    const half = mk('rect', { x: 800, y: 0, width: 800, height: SH, fill: TEX.dark }, gg); put(half, { o: 0 }); tw(half, { o: 1 }, m('first') - .3, .7, lin);
+    tdGlow(gg, 1100, 420, 300, m('first'), 'cold');
+    const mp = tdPerson(gg, 1100, 620, 280, m('first'), { shirt: '#b5a5b0', skin: '#c9b8c2', hair: TD.slate });
+    maskOn(gg, mp, m('first') + .5);
+    tsoft(gg, 'مقبول', 1100, 230, m('acc'), 'dark', { size: 48 });
+    tdGlow(gg, 500, 420, 320, m('second'), 'warm', { o: .95 });
+    tdPerson(gg, 500, 620, 280, m('second'));
+    tsoft(gg, 'حقيقي', 500, 230, m('real'), 'light', { size: 48, fill: TD.coral });
+    tw(gg, { o: .12 }, m('who') - .5, .8);
+    say(g, ['مين بيشوفني؟'], 800, 430, m('who'), m('who') + 1, { size: 84, anchor: 'middle', fill: TD.plum });
+    tdOut(g, OUT(D), 'light', 'rise');
   }],
 
   ['mirror', 'ببص لنفسي إزاي', (m, D) => {
-    const p = nzShot(D, null);
-    const g = G(p, {});
-    // a person facing a mirror, their reflection faint in it
-    const fr = mk('ellipse', { cx: 1040, cy: 420, rx: 150, ry: 220, fill: '#0a1322', stroke: CREAM, 'stroke-width': 4 }, g);
-    put(fr, { o: 0 }); show(fr, m('me') - .3, .6);
-    nzPerson(g, 680, 640, 300, m('me') - .3);
-    nzPerson(g, 1040, 580, 230, m('me') + .3, { stroke: SOFT, w: 2, o: .55 });
-    lbl(g, 'أنا ببص لنفسي إزاي؟', 800, 130, m('me') + .2, { size: 46, fill: CREAM });
-    // and at the people around
-    [[300, 640], [440, 650], [180, 655]].forEach(([x, y], i) => nzPerson(g, x, y, 200, m('them') + i * .2, { w: 2, stroke: SOFT }));
-    tw(g, { o: 0 }, m('adv') - .6, .6);
-    // not advice, not a solution, not a change
-    const words = [['نصيحة', 1180, 'adv'], ['حل', 800, 'sol'], ['تغيير', 420, 'chg']];
-    words.forEach(([w, x, mk_]) => { const e = key(p, w, x, 400, m(mk_), { size: 76 }); strike(p, e, x, 400, m(mk_) + .7, 76); });
+    const g = tdShot(D, 'light');
+    const gg = G(g, {});
+    // a round mirror, the reflection glowing violet in it, as the reference's mirror
+    const fr = G(gg, { o: 0 });
+    mk('ellipse', { cx: 1040, cy: 420, rx: 160, ry: 230, fill: TD.mauve }, fr);
+    mk('ellipse', { cx: 1040, cy: 420, rx: 140, ry: 210, fill: 'url(#tdSkin2)', 'fill-opacity': .55 }, fr);
+    tw(fr, { o: 1 }, m('me') - .3, .6);
+    tdPerson(gg, 680, 640, 300, m('me') - .3, { face: 'r' });
+    tdPerson(gg, 1040, 580, 230, m('me') + .3, { face: 'l', shirt: '#cfc2f0', skin: 'url(#tdSkin2)', o: .7 });
+    tsoft(gg, 'أنا ببص لنفسي إزاي؟', 800, 130, m('me') + .2, 'light', { size: 46, fill: TD.plum });
+    tdCrowd(gg, [[300, 640, 'stand', 'r'], [440, 650, 'stand', 'r'], [180, 655, 'stand', 'r']], 200, m('them'), { o: .75 });
+    tw(gg, { o: 0 }, m('adv') - .6, .6);
+    [['نصيحة', 1180, 'adv'], ['حل', 800, 'sol'], ['تغيير', 420, 'chg']].forEach(([w, x, mk_]) => { const e = key(g, w, x, 400, m(mk_), { size: 76, fill: TD.plum }); strike(g, e, x, 400, m(mk_) + .7, 76); });
+    tdOut(g, OUT(D), 'light', 'sweep', { from: 'left' });
   }],
 
   ['safe', 'مش مضطر يمثّل', (m, D) => {
-    const p = nzShot(D, null);
-    // you (right) and another (left), facing; your light reaches them
-    nzLight(p, 760, 440, 520, .2, { o: .7, dur: 1.5 });
-    nzPerson(p, 1100, 640, 300, .2);
-    nzPerson(p, 520, 640, 300, .2);
-    const mask = nzMask(p, 520, head(640, 300), 1.05, -1);
+    const g = tdShot(D, 'light');
+    tdGlow(g, 760, 440, 520, .2, 'warm', { o: .7, dur: 1.5 });
+    tdPerson(g, 1100, 640, 300, .2, { face: 'l' });
+    const other = tdPerson(g, 520, 640, 300, .2, { face: 'r', shirt: TD.rose });
+    const mask = maskOn(g, other, -1);
     tw(mask, { y: 700, r: -30, o: 0 }, m('act') + .3, 1.2, io);
-    lbl(p, 'مش مضطر يمثّل', 520, 230, m('act') + .6, { size: 40 });
-    [['يغلط', 'err'], ['ضعيف', 'weak'], ['نفسه', 'self']].forEach(([w, mk_], i) => lbl(p, w, 260 + 0 * i, 330 + i * 90, m(mk_), { size: 46, fill: i === 2 ? HOT : CREAM }));
+    tsoft(g, 'مش مضطر يمثّل', 520, 230, m('act') + .6, 'light', { size: 40, fill: TD.plum });
+    [['يغلط', 'err'], ['ضعيف', 'weak'], ['نفسه', 'self']].forEach(([w, mk_], i) => tsoft(g, w, 260, 330 + i * 90, m(mk_), 'light', { size: 46, fill: i === 2 ? TD.coral : TD.plum }));
   }],
 
   ['become', 'تكون أنت الشخص ده', (m, D) => {
-    const p = nzShot(D, [[0, 1000, 450, 1.1], [m('be'), 620, 450, 1.1], [D, 800, 450, 1.0]]);
-    // someone gives you safety: light around you (right)
-    const l1 = nzLight(p, 1080, 440, 300, m('find') - .4, { o: .9 });
-    nzPerson(p, 1080, 640, 300, .2);
-    nzPerson(p, 520, 640, 300, .2, { stroke: SOFT });
-    // then you become that person for someone else: the light moves to them, and your look is warm
+    const g = tdShot(D, 'light', [[0, 1000, 450, 1.1], [m('be'), 620, 450, 1.1], [D + 1, 800, 450, 1.0]]);
+    const l1 = tdGlow(g, 1080, 440, 300, m('find') - .4, 'warm', { o: .9 });
+    tdPerson(g, 1080, 640, 300, .2, { face: 'l' });
+    tdPerson(g, 520, 640, 300, .2, { face: 'r', shirt: TD.rose });
     hide(l1, m('be'), 1.4, lin);
-    nzLight(p, 520, 440, 300, m('be') + .2, { o: .9, dur: 1.6 });
-    key(p, 'أنت الشخص ده لغيرك', 800, 150, m('be') + .3, { size: 60, fill: HOT });
-    nzEye(p, 860, 300, 170, D, { open: t => smooth01(span01(t, m('gaze'), m('gaze') + .8)), look: () => -.8, t0: m('gaze') - .2 });
+    tdGlow(g, 520, 440, 300, m('be') + .2, 'warm', { o: .9, dur: 1.6 });
+    key(g, 'أنت الشخص ده لغيرك', 800, 150, m('be') + .3, { size: 60, fill: TD.coral });
+    tdEye(g, 860, 300, 170, D + 1, { open: t => smooth01(span01(t, m('gaze'), m('gaze') + .8)), look: () => -.8, t0: m('gaze') - .2 });
+    tdOut(g, OUT(D), 'light', 'rise');
   }],
 
   ['contrast', 'فرق كبير', (m, D) => {
-    const p = nzShot(D, null);
-    const a = key(p, 'تدوّر على شخص ما يحكمش عليك', 800, 300, m('seek'), { size: 56, fill: SOFT });
+    const g = tdShot(D, 'light');
+    const a = key(g, 'تدوّر على شخص ما يحكمش عليك', 800, 300, m('seek'), { size: 56, fill: SOFT_ON.light });
     tw(a, { o: .45 }, m('be') - .3, .6);
-    key(p, 'تكون أنت الشخص ده', 800, 470, m('be'), { size: 84, fill: HOT });
+    key(g, 'تكون أنت الشخص ده', 800, 470, m('be'), { size: 84, fill: TD.coral });
+    tdOut(g, OUT(D), 'light', 'sweep', { from: 'right' });
   }],
 
   ['end', 'مكانهم في قلوبنا', (m, D) => {
-    const p = nzShot(D, [[0, 800, 520, 1.12], [m('us') + .5, 800, 450, 1.0], [m('maybe') - .6, 800, 430, 1.04]]);
-    // people side by side, at first apart, each alone
+    const g = tdShot(D, 'light', [[0, 800, 520, 1.12], [m('us') + .5, 800, 450, 1.0], [m('maybe') - .6, 800, 430, 1.04]]);
     const xs = [260, 440, 620, 800, 980, 1160, 1340];
-    xs.forEach((x, i) => nzPerson(p, x, 640, 220 + (i % 3) * 18, m('judge') - .6 + i * .12, { w: 2.6 }));
-    // then each one held in warm light, one after another
-    xs.forEach((x, i) => nzLight(p, x, 480, 170, m('us') + .5 + i * .45, { o: .85, dur: 1.4 }));
-    // free to be who they are: the masks some wore fall
-    [1, 4].forEach(i => { const mk_ = nzMask(p, xs[i], head(640, 220 + (i % 3) * 18), .8, m('judge')); tw(mk_, { y: 720, o: 0, r: 25 }, m('real') - .2, 1.2, io); });
-    // their place in our hearts: one heart over them all
-    nzIcon(p, 'heart', 800, 220, 2.2, m('place'), { stroke: HOT, w: 4 });
-    // the end card, in screen space over everything: the eye of the opening returns, warm, then the title, the author
-    // and, small at the foot, the music's credit
-    const c = G(p.panel, { o: 0 });
-    tw(c, { o: 1 }, m('maybe') - .6, 1.6, lin);
-    mk('rect', { x: 0, y: 0, width: SW, height: SH, fill: BOARD, 'fill-opacity': .9 }, c);
-    nzDust(c, D + 12, 99);
-    nzLight(c, 800, 290, 330, m('maybe'), { o: .8, dur: 2.4 });
-    nzEye(c, 800, 290, 400, D + 12, { open: t => smooth01(span01(t, m('maybe') - .2, m('maybe') + 1.8)) });
-    const T0 = D + .4;   // after «يمكن… يمكن»
-    const ti = key(c, TITLE, 800, 560, T0, { size: 88, from: 0 });
+    const ppl = tdCrowd(g, xs.map((x, i) => [x, 640, 'stand', i < 3 ? 'r' : i > 3 ? 'l' : 'f']), 230, m('judge') - .6);
+    xs.forEach((x, i) => tdGlow(g, x, 480, 170, m('us') + .5 + i * .45, 'warm', { o: .85, dur: 1.4 }));
+    [1, 4].forEach(i => { const mk_ = maskOn(g, ppl[i], m('judge')); tw(mk_, { y: 720, o: 0, r: 25 }, m('real') - .2, 1.2, io); });
+    tdGlow(g, 800, 220, 140, m('place'), 'coral', { o: .8 });
+    tdIcon(g, 'heart', 800, 220, 2.2, m('place'), TD.coral, { fill: TD.coral, w: 3 });
+    // the end card: the plum ground irises in from the heart; the eye returns, warm; the title, the author, the music
+    tdOut(g, m('maybe') - .7, 'dark', 'iris', { x: 800, y: 220, dur: 1.2 });
+    const c = G(g.panel, { o: 0 }); tw(c, { o: 1 }, m('maybe') + .4, 1, lin);
+    tdGlow(c, 800, 290, 300, m('maybe') + .4, 'warm', { o: .8, dur: 2.4 });
+    tdEye(c, 800, 290, 380, D + 12, { open: t => smooth01(span01(t, m('maybe'), m('maybe') + 1.8)) });
+    const T0 = D + .4;
+    const ti = key(c, TITLE, 800, 560, T0, { size: 86, from: 0, fill: TD.shirt });
     prog(q => ti.setAttribute('letter-spacing', `${(.4 * (1 - q)).toFixed(3)}em`), T0, 2, out);
-    const by = T(c, 'WRITTEN & NARRATED BY', { x: 800, y: 640, size: 22, fill: SOFT, font: SER, anchor: 'middle', o: 0 });
+    const by = T(c, 'WRITTEN & NARRATED BY', { x: 800, y: 640, size: 22, fill: SOFT_ON.dark, font: SER, anchor: 'middle', o: 0 });
     by.setAttribute('letter-spacing', '.32em'); show(by, T0 + 1.6, 1);
-    key(c, 'Mohamed Elmoghazi', 800, 702, T0 + 2.1, { size: 52 });
-    const cr = T(c, 'Original score composed for this film',
-      { x: 800, y: 860, size: 19, fill: SOFT, font: SER, anchor: 'middle', o: 0 });
-    tw(cr, { o: .8 }, T0 + 3, 1.2, lin);
-    // and to black, slowly, as the last note rings
-    const fin = mk('rect', { x: 0, y: 0, width: SW, height: SH, fill: '#000' }, p.panel); put(fin, { o: 0 });
+    key(c, 'Mohamed Elmoghazi', 800, 702, T0 + 2.1, { size: 52, fill: TD.shirt });
+    const cr = T(c, 'Original score composed for this film', { x: 800, y: 860, size: 19, fill: SOFT_ON.dark, font: SER, anchor: 'middle', o: 0 });
+    tw(cr, { o: .85 }, T0 + 3, 1.2, lin);
+    const fin = mk('rect', { x: 0, y: 0, width: SW, height: SH, fill: '#000' }, g.panel); put(fin, { o: 0 });
     tw(fin, { o: 1 }, T0 + 9.5, 2.2, lin);
     prog(() => {}, 0, T0 + 12);
   }],
 ].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
 
-/* ---------- music ----------
-   One music(file, [beat ids], gain, fade) per part; window.MUSIC_UP_IN_PRE lifts it in the opening. */
+/* ---------- music ---------- */
 window.MUSIC_UP_IN_PRE = ['slit'];
-// under the voice 8 dB below the track, in a pause 4 dB below it: a breath, never a jump. A pause lifts it only when
-// it lasts 0.7 s or more (gaps.js, measured from each clip), from 0.1 s into it until 0.45 s before the next word, so
-// the music is already settling when the voice comes back (the engine moves between the two levels in about 1 s).
-// After a beat's last word (its hold, the turns' two seconds, the end card) it rises too.
-window.MUSIC_LEVELS = { under: -8, open: -4 };   // the score is written to sit under the voice: a light duck
+// the score is written to sit under the voice: a light duck (8 dB under the words, 4 dB in a pause of 0.7 s or more,
+// gaps.js, from 0.1 s into it until 0.45 s before the next word), and up after each beat's last word
+window.MUSIC_LEVELS = { under: -8, open: -4 };
 window.MUSIC_UP = {};
 for (const b of BEATS) {
   const pre = b.pre || 0, dur = (TIMINGS[b.id] || {}).dur || 0, gaps = (window.GAPS || {})[b.id] || [];
@@ -559,13 +555,11 @@ for (const b of BEATS) {
     return gaps.some(([a, z]) => z - a >= .7 && c > a + .1 && c < z - .45);
   };
 }
-// the film's own score (tools/al-nazra/score.py): one track composed to the picture, every chord change on a scene
-// change, so it plays straight through under every beat
+// the film's own score (tools/al-nazra/score.py), composed to the picture: one track under every beat
 music('audio/bgm/score.mp3', BEATS.map(b => b.id), .55, 0);
 
-// the fonts must be in before words are measured
-Promise.all(['600 40px Oswald', '500 40px Oswald', '400 40px "EB Garamond"', '600 40px Cairo', '400 40px Cairo',
-  '600 40px Oswald', ].map(f => document.fonts.load(f, 'النظرة'))).then(() => Promise.all(['600 40px Oswald', 'italic 400 40px "EB Garamond"'].map(f => document.fonts.load(f)))).then(boot);
+Promise.all(['600 40px Oswald', '500 40px Oswald', '400 40px "EB Garamond"', '600 40px Cairo', '400 40px Cairo']
+  .map(f => document.fonts.load(f, 'النظرة'))).then(() => Promise.all(['600 40px Oswald', 'italic 400 40px "EB Garamond"'].map(f => document.fonts.load(f)))).then(boot);
 </script>
 </body>
 </html>

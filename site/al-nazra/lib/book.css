@@ -1,17 +1,18 @@
-/* النظرة اللي بتغيّرك: a night-blue board with chalk lines. --board is the ground, --chalk the ink on it, --dim
-   captions; --accent (warm lamp light) is the light and the one thing the voice points at, --wave (cool) the
-   quantum waves; an old document's --paper, --paper-ink and --stamp are read by film.js. Imported by engine.css;
-   engine.py never overwrites it. */
+/* النظرة اللي بتغيّرك, v2: a TED-Ed-like look. A warm paper ground with plum ink; scenes of being watched or
+   alone turn to a deep plum ground (img/paper-dark.webp), drawn by the beats themselves. --board is the paper, --chalk
+   the ink on it, --dim the soft ink; --accent (coral) is feeling and pain, --wave (violet) the quantum and the cold
+   gaze; the other hues are lib/ted.js's. Imported by engine.css; engine.py never overwrites it. */
 @import url("fonts.css");
 :root {
-  --page: #050a14; --board: #0e1a2e; --panel: #0b1526; --edge: #24344f;
-  --chalk: #eef1ec; --dim: #a8b6c8; --faint: #55677f;
-  --task: #f2b35b; --quiz: #d8e2ee; --good: #bfe0b4; --bad: #ffb0a0;
-  --vignette: rgba(0, 3, 10, .55);
-  --rule: #1d2c45; --track: #1a2840; --track-ask: #1a2840;
-  --bar-edge: #1a2840; --hover: #1c2c47; --veil: #040912;
-  --accent: #f2b35b; --wave: #7fd0e8; --paper: #efe9dc; --paper-ink: #2a2a30; --stamp: #7a1a20;
+  --page: #d9d1cd; --board: #ece6e2; --panel: #e4ddd9; --edge: #cfc4c0;
+  --chalk: #3b2a35; --dim: #7a6472; --faint: #b6a6ae;
+  --task: #ef6a4f; --quiz: #3b2a35; --good: #5b8f6a; --bad: #c0443a;
+  --vignette: rgba(80, 50, 70, .12);
+  --rule: #d8cfcb; --track: #d4cac6; --track-ask: #d4cac6;
+  --bar-edge: #d4cac6; --hover: #ddd4d0; --veil: #2c1f29;
+  --on-fill: #ffffff;
+  --accent: #ef6a4f; --wave: #7b6cf0; --paper: #f6f1ee; --paper-ink: #3b2a35; --stamp: #7a1a20;
   --ui: "Cairo", "Avenir Next", "Segoe UI", Arial, sans-serif;
 }
-.caption { font-family: "Cairo", sans-serif; font-size: 30px; }
+.caption { font-family: "Cairo", sans-serif; font-size: 30px; color: #f6f1ee; }
 :root:lang(ar) .cover-t, :root:lang(ar) .fin .prompt { font-family: "Cairo", sans-serif; letter-spacing: 0; }
