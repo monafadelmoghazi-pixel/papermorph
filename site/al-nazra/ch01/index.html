@@ -532,7 +532,7 @@ const BEATS = [
     const by = T(c, 'WRITTEN & NARRATED BY', { x: 800, y: 640, size: 22, fill: SOFT, font: SER, anchor: 'middle', o: 0 });
     by.setAttribute('letter-spacing', '.32em'); show(by, T0 + 1.6, 1);
     key(c, 'Mohamed Elmoghazi', 800, 702, T0 + 2.1, { size: 52 });
-    const cr = T(c, 'Music: “The Long Dark”, “Shadows And Dust” and “Within Our Nature” by Scott Buckley · www.scottbuckley.com.au · CC BY 4.0',
+    const cr = T(c, 'Original score composed for this film',
       { x: 800, y: 860, size: 19, fill: SOFT, font: SER, anchor: 'middle', o: 0 });
     tw(cr, { o: .8 }, T0 + 3, 1.2, lin);
     // and to black, slowly, as the last note rings
@@ -545,11 +545,11 @@ const BEATS = [
 /* ---------- music ----------
    One music(file, [beat ids], gain, fade) per part; window.MUSIC_UP_IN_PRE lifts it in the opening. */
 window.MUSIC_UP_IN_PRE = ['slit'];
-// under the voice 13 dB below the track, in a pause 6 dB below it: a breath, never a jump. A pause lifts it only when
+// under the voice 8 dB below the track, in a pause 4 dB below it: a breath, never a jump. A pause lifts it only when
 // it lasts 0.7 s or more (gaps.js, measured from each clip), from 0.1 s into it until 0.45 s before the next word, so
 // the music is already settling when the voice comes back (the engine moves between the two levels in about 1 s).
 // After a beat's last word (its hold, the turns' two seconds, the end card) it rises too.
-window.MUSIC_LEVELS = { under: -13, open: -6 };
+window.MUSIC_LEVELS = { under: -8, open: -4 };   // the score is written to sit under the voice: a light duck
 window.MUSIC_UP = {};
 for (const b of BEATS) {
   const pre = b.pre || 0, dur = (TIMINGS[b.id] || {}).dur || 0, gaps = (window.GAPS || {})[b.id] || [];
@@ -559,12 +559,9 @@ for (const b of BEATS) {
     return gaps.some(([a, z]) => z - a >= .7 && c > a + .1 && c < z - .45);
   };
 }
-// Scott Buckley (CC BY 4.0): The Long Dark under the experiment, Shadows And Dust under being seen,
-// Within Our Nature under the two ways of looking, its last note on the title
-const ids = (a, b) => BEATS.slice(BEATS.findIndex(x => x.id === a), BEATS.findIndex(x => x.id === b) + 1).map(x => x.id);
-music('audio/bgm/part1.mp3', ids('slit', 'distinct'), .4, 3);
-music('audio/bgm/part2.mp3', ids('us', 'exposed'), .4, 3);
-music('audio/bgm/part3.mp3', ids('numb', 'end'), .42, 3);
+// the film's own score (tools/al-nazra/score.py): one track composed to the picture, every chord change on a scene
+// change, so it plays straight through under every beat
+music('audio/bgm/score.mp3', BEATS.map(b => b.id), .55, 0);
 
 // the fonts must be in before words are measured
 Promise.all(['600 40px Oswald', '500 40px Oswald', '400 40px "EB Garamond"', '600 40px Cairo', '400 40px Cairo',
