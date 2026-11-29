@@ -230,7 +230,7 @@ function nzCopies(p, x, y, h, n, t0, { spread = 140, stroke = SOFT, o = .55 } = 
 }
 // a mask held in front of a face: an oval with eye holes, its centre at (x, y)
 function nzMask(p, x, y, s, t0, { fill = PAPER, o = 1 } = {}) {
-  const g = G(p, { x, y: y + 20, s, o: 0 });
+  const g = G(p, { x, y: y + 20, s, o: 0 }); g.dataset.obj = 'mask';
   path(g, 'M0 -40C26 -40 34 -22 34 0C34 28 18 46 0 46C-18 46 -34 28 -34 0C-34 -22 -26 -40 0 -40Z', { fill, stroke: CREAM, 'stroke-width': 2 });
   path(g, 'M-20 -6q7 -7 14 0q-7 5 -14 0ZM6 -6q7 -7 14 0q-7 5 -14 0Z', { fill: BOARD });
   path(g, 'M-12 22q12 8 24 0', { stroke: BOARD, 'stroke-width': 3, 'stroke-linecap': 'round' });   // a fixed smile
@@ -287,7 +287,7 @@ const ICON = {
   tick: 'M-18 2L-6 14L18 -14',
 };
 function nzIcon(p, name, x, y, s, t0, { stroke = CREAM, w = 3, dur = .7, fill = 'none' } = {}) {
-  const g = G(p, { x, y, s });
+  const g = G(p, { x, y, s }); g.dataset.obj = 'icon:' + name;
   const e = path(g, ICON[name], { stroke, 'stroke-width': w / s, fill, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, { d: 0 });
   draw(e, t0, dur);
   g._x = x; g._y = y; g._e = e;

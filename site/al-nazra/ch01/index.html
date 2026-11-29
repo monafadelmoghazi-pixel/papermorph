@@ -45,7 +45,7 @@ const maskOn = (g, person, t0, s = 1) => { const [x, y] = tdHead(person); return
 const repose = (a, b, t0, dur = .5) => { hide(a, t0, dur, lin); show(b, t0, dur, lin); };
 // a flat box (a wall, a cell): front, side and top faces
 function box(g, x, y, w, h, t0, { fill = TD.mauve, side = '#6f5568', depth = 26, o = 1 } = {}) {
-  const e = G(g, { o: 0 });
+  const e = G(g, { o: 0 }); e.dataset.obj = 'box';
   mk('rect', { x, y, width: w, height: h, fill }, e);
   path(e, `M${x + w} ${y}l${depth} ${-depth * .6}v${h}l${-depth} ${depth * .6}Z`, { fill: side });
   path(e, `M${x} ${y}l${depth} ${-depth * .6}h${w}l${-depth} ${depth * .6}Z`, { fill: '#a88aa0' });
@@ -260,7 +260,7 @@ const BEATS = [
   }],
 
   ['watched', 'حد بيراقبك', (m, D) => {
-    const g = tdShot(D, 'light', [[0, 800, 430, 1.0], [m('watch') + .7, 800, 380, 1.12], [m('choose'), 800, 470, 1.18], [D + 1, 800, 470, 1.18]]);
+    const g = tdShot(D, 'light', [[0, 800, 430, 1.0], [D + 1, 800, 440, 1.04]]);
     const lt = tdGlow(g, 800, 480, 410, -1, 'warm', { o: .9 });
     const open = tdPerson(g, 800, 640, 300, -1, { pose: 'open' });
     const ic = [['note', 520, 330, 1.6, TD.coral], ['spark', 620, 170, 1.5, TD.gold], ['bubble', 980, 170, 1.6, TD.violet], ['smile', 1080, 330, 1.6, TD.coral]]
@@ -311,7 +311,7 @@ const BEATS = [
   }],
 
   ['shame', 'الخزي', (m, D) => {
-    const g = tdShot(D, 'dark', [[0, 1000, 450, 1.0], [D + 1, 1150, 470, 1.16]]);
+    const g = tdShot(D, 'dark', [[0, 880, 450, 1.0], [D + 1, 920, 460, 1.05]]);
     tdSpot(g, 1200, 640, 300, .2, { warm: false, o: .4 });
     tdPerson(g, 1200, 640, 330, .3, { pose: 'kneel', face: 'r', dark: true });
     tdGlow(g, 1196, 470, 120, m('q') - .4, 'coral', { o: .9, dur: 2 });   // the ache in the chest

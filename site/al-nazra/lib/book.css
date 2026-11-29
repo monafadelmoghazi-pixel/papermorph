@@ -14,5 +14,6 @@
   --accent: #ef6a4f; --wave: #7b6cf0; --paper: #f6f1ee; --paper-ink: #3b2a35; --stamp: #7a1a20;
   --ui: "Cairo", "Avenir Next", "Segoe UI", Arial, sans-serif;
 }
-.caption { font-family: "Cairo", sans-serif; font-size: 30px; color: #f6f1ee; }
+/* the captions: white Cairo on the dark band, over the engine's own rule (which engine.css sets after this import) */
+:root .caption { font-family: "Cairo", sans-serif; font-size: 30px; font-weight: 600; color: #ffffff; }
 :root:lang(ar) .cover-t, :root:lang(ar) .fin .prompt { font-family: "Cairo", sans-serif; letter-spacing: 0; }

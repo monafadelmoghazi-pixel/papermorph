@@ -63,10 +63,43 @@ function tdShot(D, theme, keys, { fade = 0 } = {}) {
     return all.at(-1);
   };
   const shakes = [];
+  // The frame guard: nothing visible may be cut by the frame's edge while the camera moves. Every frame, each text and
+  // each drawn object (data-obj) in the shot is measured in the shot's own coordinates and run along the camera's path:
+  // if it would cross the edge within LOOK s it fades out (style opacity, over the engine's own attribute) so that it is
+  // gone by then, and it fades back in FADE s after it last touched the edge. A pure function of the clock, so seeking
+  // and the export draw the same frame. tools/al-nazra/frame_check.py checks the result.
+  const LOOK = .7, FADE = .45, M = -8;   // M: a box must keep 8 px inside the frame (stricter than the checker's 2)
+  const screenBox = ([x0, y0, x1, y1], v) => [800 + (x0 - v[1]) * v[3], 450 + (y0 - v[2]) * v[3], 800 + (x1 - v[1]) * v[3], 450 + (y1 - v[2]) * v[3]];
+  const cut = b => { const inside = b[0] >= -M && b[2] <= SW + M && b[1] >= -M && b[3] <= SH + M, outside = b[2] <= 0 || b[0] >= SW || b[3] <= 0 || b[1] >= SH; return !inside && !outside; };
+  const guarded = () => [...g.querySelectorAll('text, [data-obj]')].filter(e => e.tagName !== 'text' || !e.parentElement.closest('[data-obj]'));
+  const worldBox = e => {
+    let bb; try { bb = e.getBBox(); } catch { return null; }
+    if (!bb.width && !bb.height) return null;
+    const m = g.getScreenCTM().inverse().multiply(e.getScreenCTM());
+    const xs = [], ys = [];
+    for (const [px, py] of [[bb.x, bb.y], [bb.x + bb.width, bb.y], [bb.x, bb.y + bb.height], [bb.x + bb.width, bb.y + bb.height]]) {
+      xs.push(m.a * px + m.c * py + m.e); ys.push(m.b * px + m.d * py + m.f);
+    }
+    // a text's ink reaches past its box (Cairo's marks above the line, a shadda, a hamza): pad it by a fifth of its height
+    const pad = e.tagName === 'text' ? .2 * (Math.max(...ys) - Math.min(...ys)) : 0;
+    return [Math.min(...xs) - pad / 2, Math.min(...ys) - pad, Math.max(...xs) + pad / 2, Math.max(...ys) + pad];
+  };
   clockRun(t => {
     let [, cx, cy, z] = view(t);
     shakes.forEach(([t0, amp, dur]) => { const q = (t - t0) / dur; if (q > 0 && q < 1) { const a = amp * Math.sin(Math.PI * q); cx += a * Math.sin(t * 47); cy += a * Math.cos(t * 39); } });
     put(g, { x: 800 - cx * z, y: 450 - cy * z, s: z });
+    for (const e of guarded()) {
+      const wb = worldBox(e);
+      let k = 1;
+      if (wb) {
+        // ahead: the first moment it would be cut; behind: the last moment it was
+        for (let i = 0; i <= 7; i++) { const tau = t + LOOK * i / 7; if (cut(screenBox(wb, view(tau)))) { k = Math.min(k, (tau - t) / FADE); break; } }
+        for (let i = 1; i <= 5; i++) { const tau = t - FADE * i / 5; if (tau >= 0 && cut(screenBox(wb, view(tau)))) { k = Math.min(k, (t - tau) / FADE); break; } }
+      }
+      k = Math.max(0, Math.min(1, k));
+      const want = k >= .999 ? '' : (((e._o ?? 1) * k).toFixed(3));
+      if (e._guard !== want) { e.style.opacity = want; e._guard = want; }
+    }
   }, D, { tail: true });
   g.shake = (t0, amp = 6, dur = .6) => shakes.push([t0, amp, dur]);
   g.panel = p; g.theme = theme; g.D = D;
@@ -110,7 +143,7 @@ function tdOut(g, t0, to, kind = 'sweep', { x = 800, y = 450, from = 'right', du
 function tdPerson(p, x, y, h, t0, { pose = 'stand', face = 'f', shirt = 'url(#tdShirt)', pants = TD.plum, hair = TD.ink,
   skin = 'url(#tdSkin)', o = 1, from = 16, dur = .7, edge = TD.ink, line = 0, dark = false } = {}) {
   if (dark && pants === TD.plum) pants = TD.mauve;
-  const u = h / 100, g = G(p, { x, y: y + from, o: 0, s: 1, r: 0 });
+  const u = h / 100, g = G(p, { x, y: y + from, o: 0, s: 1, r: 0 }); g.dataset.obj = 'person';
   const inner = G(g, { s: u });
   const sw = line ? { stroke: edge, 'stroke-width': line / u } : {};
   const kneel = pose === 'kneel';
@@ -185,7 +218,7 @@ function tdSpot(p, x, y, w, t0, { warm = true, o = .55, top = -40 } = {}) {
 
 /* ---------- the eye, flat ---------- */
 function tdEye(p, x, y, w, D, { open = () => 1, look = () => 0, cold = false, t0 = 0, o = 1 } = {}) {
-  const g = G(p, { x, y, o: 0 }), h = w * .36;
+  const g = G(p, { x, y, o: 0 }), h = w * .36; g.dataset.obj = 'eye';
   const id = `tdeye${++NZ_CLIP}`, cp = mk('clipPath', { id }, mk('defs', {}, g)), cpath = mk('path', {}, cp);
   const white = path(g, '', { fill: TD.shirt });
   const inner = mk('g', { 'clip-path': `url(#${id})` }, g);
